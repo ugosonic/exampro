@@ -16,6 +16,7 @@ import 'package:citizentest/features/sync/data/sync_repository.dart';
 import 'package:citizentest/features/dashboard/data/progress_repository.dart';
 import 'package:citizentest/features/auth/application/auth_session.dart';
 import 'package:citizentest/core/config/env_loader.dart';
+import 'package:citizentest/core/config/app_identity.dart';
 import 'package:citizentest/core/review/review_prompt.dart';
 import 'package:citizentest/core/text/text_sanitizer.dart';
 
@@ -139,7 +140,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final mode = ref.watch(themeModeProvider);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Citizen Test'),
+        title: const Text(appName),
         actions: [
           IconButton(
             tooltip: 'Theme',
@@ -364,7 +365,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 return row?.isPro ?? false;
               }(),
               builder: (context, snap) {
-                final isPro = snap.data ?? false;
                 return GridView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -412,25 +412,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           ),
                           child: Stack(
                             children: [
-                              if (c.locked && !isPro)
-                                Positioned(
-                                  top: 8,
-                                  right: 8,
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: Colors.black.withValues(
-                                        alpha: 0.5,
-                                      ),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    padding: const EdgeInsets.all(6),
-                                    child: const Icon(
-                                      Icons.lock,
-                                      size: 16,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
                               Center(
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,

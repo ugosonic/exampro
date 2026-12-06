@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:citizentest/features/profile/data/reset_service.dart';
 import 'package:citizentest/features/onboarding/presentation/widgets/language_picker.dart';
+import 'package:citizentest/core/ads/ad_service.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -66,6 +67,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               const SizedBox(height: 16),
               const _NotificationSettingsCard(),
               const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    ref.read(adServiceProvider).showPrivacyOptions(),
+                icon: const Icon(Icons.privacy_tip_outlined),
+                label: const Text('Ad privacy choices'),
+              ),
+              const SizedBox(height: 8),
               if ((user?.role ?? '') == 'admin')
                 FilledButton.icon(
                   onPressed: () async {

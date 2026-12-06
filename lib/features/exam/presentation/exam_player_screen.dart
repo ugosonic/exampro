@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:citizentest/features/auth/application/auth_session.dart';
+import 'package:citizentest/core/ads/ad_service.dart';
 
 class ExamPlayerScreen extends ConsumerStatefulWidget {
   final String examId;
@@ -43,9 +44,9 @@ class _ExamPlayerScreenState extends ConsumerState<ExamPlayerScreen> {
   Timer? syncDebounce;
   int remainingSec = 0;
   bool autoSubmitted = false;
-  bool isPro = false;
   String mode = 'practice';
   final Set<int> skipped = {}; // skipped question IDs
+  final Set<int> _practiceQuestionsCountedForAds = {};
 
   @override
   void initState() {
@@ -114,16 +115,6 @@ class _ExamPlayerScreenState extends ConsumerState<ExamPlayerScreen> {
       if (attemptId != null) {
         await _syncPendingReminder();
       }
-      // determine pro
-      final user = ref.read(currentUserProvider);
-      if (user != null) {
-        final row = await (db.select(
-          db.users,
-        )..where((u) => u.email.equals(user.email))).getSingleOrNull();
-        isPro = row?.isPro ?? false;
-      } else {
-        isPro = false;
-      }
       // load previous selections if resuming
       if (attemptId != null && widget.attemptId != null) {
         final saved = await repo.loadSelections(attemptId!);
@@ -181,8 +172,6 @@ class _ExamPlayerScreenState extends ConsumerState<ExamPlayerScreen> {
           });
         }
       }
-      // If current index points to a locked question and user isn't pro, redirect
-      ensureUnlockedIndex();
       startTimer();
     } catch (e) {
       if (!mounted) return;
@@ -226,31 +215,6 @@ class _ExamPlayerScreenState extends ConsumerState<ExamPlayerScreen> {
     }
   }
 
-  void ensureUnlockedIndex() {
-    if (questions0.isEmpty) return;
-    if (!isPro && questions0[index].locked) {
-      // find next unlocked forward, or back to previous unlocked; if none, route to upgrade
-      int? next;
-      for (var i = index; i < questions0.length; i++) {
-        if (!questions0[i].locked) {
-          next = i;
-          break;
-        }
-      }
-      next ??= () {
-        for (var i = index - 1; i >= 0; i--) {
-          if (!questions0[i].locked) return i;
-        }
-        return null;
-      }();
-      if (next == null) {
-        if (mounted) context.go('/upgrade');
-      } else {
-        setState(() => index = next!);
-      }
-    }
-  }
-
   void startTimer() {
     if (mode == 'practice') return; // practice is always untimed
     final ex = exam0;
@@ -291,6 +255,7 @@ class _ExamPlayerScreenState extends ConsumerState<ExamPlayerScreen> {
     if (attemptId != null) {
       await ref.read(examRepositoryProvider).submitAttempt(attemptId!);
       await _syncPendingReminder();
+      await ref.read(adServiceProvider).showInterstitial(AdPlacement.afterTest);
       if (mounted) context.go('/result/$attemptId');
     } else if (mounted) {
       if (widget.categoryId != null) {
@@ -299,6 +264,17 @@ class _ExamPlayerScreenState extends ConsumerState<ExamPlayerScreen> {
         Navigator.of(context).pop();
       }
     }
+  }
+
+  Future<void> _showPracticeAdIfDue(int questionId) async {
+    if (mode != 'practice' ||
+        !_practiceQuestionsCountedForAds.add(questionId)) {
+      return;
+    }
+    if (_practiceQuestionsCountedForAds.length % 20 != 0) return;
+    await ref
+        .read(adServiceProvider)
+        .showInterstitial(AdPlacement.practiceCheckpoint);
   }
 
   @override
@@ -458,11 +434,7 @@ class _ExamPlayerScreenState extends ConsumerState<ExamPlayerScreen> {
                         onPressed: index > 0
                             ? () {
                                 final i = index - 1;
-                                if (!isPro && questions0[i].locked) {
-                                  context.go('/upgrade');
-                                } else {
-                                  setState(() => index = i);
-                                }
+                                setState(() => index = i);
                               }
                             : null,
                         child: const Text('Back'),
@@ -551,6 +523,8 @@ class _ExamPlayerScreenState extends ConsumerState<ExamPlayerScreen> {
                             }
                           }
 
+                          await _showPracticeAdIfDue(q.id);
+
                           if (mode == 'practice') {
                             if (!revealed.contains(q.id)) {
                               setState(() => revealed.add(q.id));
@@ -561,23 +535,19 @@ class _ExamPlayerScreenState extends ConsumerState<ExamPlayerScreen> {
                           // Next / Submit or revisit skipped
                           if (index < questions0.length - 1) {
                             final i = index + 1;
-                            if (!isPro && questions0[i].locked) {
-                              if (context.mounted) context.go('/upgrade');
-                            } else {
-                              setState(() => index = i);
-                              if (widget.categoryId != null) {
-                                final u = ref.read(currentUserProvider);
-                                final email = u?.email ?? 'guest@local';
-                                await ref
-                                    .read(examRepositoryProvider)
-                                    .savePracticeProgress(
-                                      categoryId: widget.categoryId!,
-                                      userEmail: email,
-                                      index: i,
-                                    );
-                                queueSync(email);
-                                await _syncPendingReminder();
-                              }
+                            setState(() => index = i);
+                            if (widget.categoryId != null) {
+                              final u = ref.read(currentUserProvider);
+                              final email = u?.email ?? 'guest@local';
+                              await ref
+                                  .read(examRepositoryProvider)
+                                  .savePracticeProgress(
+                                    categoryId: widget.categoryId!,
+                                    userEmail: email,
+                                    index: i,
+                                  );
+                              queueSync(email);
+                              await _syncPendingReminder();
                             }
                           } else {
                             final pending = firstSkippedPendingIndex();

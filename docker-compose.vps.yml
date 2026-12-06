@@ -1,0 +1,8 @@
+# The VPS hosts PostgreSQL locally. Use its Unix socket without exposing a
+# database port or restarting the PostgreSQL instance shared with other apps.
+services:
+  api:
+    environment:
+      - DB_SOCKET_PATH=/var/run/postgresql
+    volumes:
+      - /var/run/postgresql:/var/run/postgresql:ro

@@ -24,16 +24,15 @@ class AdminQuestion {
     List<String>? options,
     int? correctIndex,
     String? explanation,
-  }) =>
-      AdminQuestion(
-        id: id,
-        category: category,
-        exam: exam,
-        text: text ?? this.text,
-        options: options ?? this.options,
-        correctIndex: correctIndex ?? this.correctIndex,
-        explanation: explanation ?? this.explanation,
-      );
+  }) => AdminQuestion(
+    id: id,
+    category: category,
+    exam: exam,
+    text: text ?? this.text,
+    options: options ?? this.options,
+    correctIndex: correctIndex ?? this.correctIndex,
+    explanation: explanation ?? this.explanation,
+  );
 }
 
 class AdminQuestionBank extends StatefulWidget {
@@ -50,7 +49,12 @@ class _AdminQuestionBankState extends State<AdminQuestionBank> {
       category: 'Biology',
       exam: 'Mock A',
       text: 'What does DNA stand for?',
-      options: ['Deoxyribonucleic acid', 'Deoxyribose acid', 'Dinucleic acid', 'Deoxyribosome acid'],
+      options: [
+        'Deoxyribonucleic acid',
+        'Deoxyribose acid',
+        'Dinucleic acid',
+        'Deoxyribosome acid',
+      ],
       correctIndex: 0,
       explanation: 'DNA stands for deoxyribonucleic acid.',
     ),
@@ -107,20 +111,24 @@ class _AdminQuestionBankState extends State<AdminQuestionBank> {
         Text('Question bank', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
         for (final category in categories)
-          _categorySection(
-            context,
-            category,
-            grouped[category]!,
-          ),
+          _categorySection(context, category, grouped[category]!),
       ],
     );
   }
 
-  Map<String, Map<String, List<AdminQuestion>>> _groupByCategoryExam(List<AdminQuestion> questions) {
+  Map<String, Map<String, List<AdminQuestion>>> _groupByCategoryExam(
+    List<AdminQuestion> questions,
+  ) {
     final grouped = <String, Map<String, List<AdminQuestion>>>{};
     for (final question in questions) {
-      final categoryMap = grouped.putIfAbsent(question.category, () => <String, List<AdminQuestion>>{});
-      final examList = categoryMap.putIfAbsent(question.exam, () => <AdminQuestion>[]);
+      final categoryMap = grouped.putIfAbsent(
+        question.category,
+        () => <String, List<AdminQuestion>>{},
+      );
+      final examList = categoryMap.putIfAbsent(
+        question.exam,
+        () => <AdminQuestion>[],
+      );
       examList.add(question);
     }
     return grouped;
@@ -142,10 +150,15 @@ class _AdminQuestionBankState extends State<AdminQuestionBank> {
             children: [
               for (final question in exams[exam]!)
                 Card(
-                  margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 6,
+                  ),
                   child: ListTile(
                     title: Text(question.text),
-                    subtitle: Text('Answer: ${question.options[question.correctIndex]}'),
+                    subtitle: Text(
+                      'Answer: ${question.options[question.correctIndex]}',
+                    ),
                     trailing: IconButton(
                       tooltip: 'Edit question',
                       icon: const Icon(Icons.edit),
@@ -170,9 +183,15 @@ class _AdminQuestionBankState extends State<AdminQuestionBank> {
   Future<AdminQuestion?> _showEditDialog(AdminQuestion question) async {
     final theme = Theme.of(context);
     final textController = TextEditingController(text: question.text);
-    final optionsController = TextEditingController(text: question.options.join('\n'));
-    final correctController = TextEditingController(text: '${question.correctIndex + 1}');
-    final explanationController = TextEditingController(text: question.explanation);
+    final optionsController = TextEditingController(
+      text: question.options.join('\n'),
+    );
+    final correctController = TextEditingController(
+      text: '${question.correctIndex + 1}',
+    );
+    final explanationController = TextEditingController(
+      text: question.explanation,
+    );
     String? error;
 
     return showDialog<AdminQuestion>(
@@ -200,7 +219,9 @@ class _AdminQuestionBankState extends State<AdminQuestionBank> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: correctController,
-                  decoration: const InputDecoration(labelText: 'Correct option number'),
+                  decoration: const InputDecoration(
+                    labelText: 'Correct option number',
+                  ),
                   keyboardType: TextInputType.number,
                 ),
                 const SizedBox(height: 12),
@@ -211,13 +232,21 @@ class _AdminQuestionBankState extends State<AdminQuestionBank> {
                 ),
                 if (error != null) ...[
                   const SizedBox(height: 12),
-                  Text(error!, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error)),
+                  Text(
+                    error!,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
                 ],
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
             FilledButton(
               onPressed: () {
                 final text = textController.text.trim();
@@ -235,8 +264,13 @@ class _AdminQuestionBankState extends State<AdminQuestionBank> {
                   setState(() => error = 'Add at least two options.');
                   return;
                 }
-                if (correct == null || correct < 1 || correct > options.length) {
-                  setState(() => error = 'Correct option must be between 1 and ${options.length}.');
+                if (correct == null ||
+                    correct < 1 ||
+                    correct > options.length) {
+                  setState(
+                    () => error =
+                        'Correct option must be between 1 and ${options.length}.',
+                  );
                   return;
                 }
                 Navigator.pop(

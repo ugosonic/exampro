@@ -3,9 +3,9 @@ import 'dart:io';
 import 'package:postgres/postgres.dart';
 
 Future<void> main(List<String> args) async {
-  final url = Platform.environment['DATABASE_URL'] ?? _readDatabaseUrlFromEnv();
+  final url = Platform.environment['DATABASE_URL'] ?? '';
   if (url.isEmpty) {
-    stderr.writeln('DATABASE_URL not set. Set env var or assets/env/vc.env value.');
+    stderr.writeln('DATABASE_URL is not set in the operator shell.');
     exitCode = 1;
     return;
   }
@@ -19,9 +19,13 @@ Future<void> main(List<String> args) async {
     port: uri.hasPort ? uri.port : 5432,
     database: uri.pathSegments.isNotEmpty ? uri.pathSegments.first : '',
     username: uri.userInfo.split(':').first,
-    password: uri.userInfo.split(':').length > 1 ? uri.userInfo.split(':')[1] : null,
+    password: uri.userInfo.split(':').length > 1
+        ? uri.userInfo.split(':')[1]
+        : null,
   );
-  final settings = ConnectionSettings(sslMode: useSsl ? SslMode.require : SslMode.disable);
+  final settings = ConnectionSettings(
+    sslMode: useSsl ? SslMode.require : SslMode.disable,
+  );
   stdout.writeln('Connecting to ${endpoint.host}...');
   final conn = await Connection.open(endpoint, settings: settings);
   stdout.writeln('Running migration $sqlFile');
@@ -35,16 +39,4 @@ Future<void> main(List<String> args) async {
   }
   await conn.close();
   stdout.writeln('Migration complete.');
-}
-
-String _readDatabaseUrlFromEnv() {
-  try {
-    final lines = File('assets/env/vc.env').readAsLinesSync();
-    for (final l in lines) {
-      if (l.startsWith('DATABASE_URL=')) {
-        return l.substring('DATABASE_URL='.length).trim();
-      }
-    }
-  } catch (_) {}
-  return '';
 }

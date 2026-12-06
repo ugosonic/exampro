@@ -3,6 +3,8 @@ import 'package:citizentest/app/theme/app_theme.dart';
 import 'package:citizentest/app/theme/theme_controller.dart';
 import 'package:citizentest/core/config/env_loader.dart';
 import 'package:citizentest/core/config/feature_flags.dart';
+import 'package:citizentest/core/config/app_identity.dart';
+import 'package:citizentest/core/ads/ad_service.dart';
 import 'package:citizentest/core/i18n/locale_controller.dart';
 import 'package:citizentest/core/notifications/push_notifications.dart';
 import 'package:citizentest/core/sync/content_sync_bootstrap.dart';
@@ -10,10 +12,9 @@ import 'package:citizentest/features/auth/application/session_initializer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_stripe/flutter_stripe.dart';
 
-class ExamProApp extends ConsumerWidget {
-  const ExamProApp({super.key});
+class LifeInTheUkFreeApp extends ConsumerWidget {
+  const LifeInTheUkFreeApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -23,6 +24,7 @@ class ExamProApp extends ConsumerWidget {
     final _ = ref.watch(featureFlagsProvider);
     final themeMode = ref.watch(themeModeProvider);
     final locale = ref.watch(localeProvider);
+    ref.watch(adsBootstrapProvider);
 
     return envAsync.when(
       data: (_) {
@@ -32,12 +34,8 @@ class ExamProApp extends ConsumerWidget {
         ref.watch(localeInitializerProvider);
         ref.watch(contentSyncBootstrapProvider);
         ref.read(pushNotificationsProvider).init();
-        final env = ref.read(envLoaderProvider).requireValue;
-        if (env.stripePublishableKey.isNotEmpty) {
-          Stripe.publishableKey = env.stripePublishableKey;
-        }
         return MaterialApp.router(
-          title: 'Citizen Test',
+          title: appName,
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
           themeMode: themeMode,

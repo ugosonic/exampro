@@ -15,8 +15,6 @@ import 'package:citizentest/features/exam/presentation/exam_result_screen.dart';
 import 'package:citizentest/features/exam/presentation/saved_questions_screen.dart';
 import 'package:citizentest/features/exam/presentation/attempts_list_screen.dart';
 import 'package:citizentest/features/exam/presentation/attempt_review_screen.dart';
-import 'package:citizentest/features/payments/presentation/upgrade_screen.dart';
-import 'package:citizentest/features/payments/presentation/payment_status_screen.dart';
 import 'package:citizentest/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:citizentest/core/db/db_provider.dart';
 import 'package:drift/drift.dart' as drift;
@@ -180,21 +178,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             },
           ),
           GoRoute(
-            path: '/upgrade',
-            pageBuilder: (context, state) =>
-                _softSlide(state, const UpgradeScreen()),
-          ),
-          GoRoute(
-            path: '/pay/success',
-            pageBuilder: (context, state) =>
-                _softSlide(state, const PaymentStatusScreen(success: true)),
-          ),
-          GoRoute(
-            path: '/pay/cancel',
-            pageBuilder: (context, state) =>
-                _softSlide(state, const PaymentStatusScreen(success: false)),
-          ),
-          GoRoute(
             path: '/admin',
             pageBuilder: (context, state) =>
                 _fade(state, const AdminConsoleScreen()),
@@ -219,7 +202,6 @@ FutureOr<String?> _redirect(
   final onboarding = loc == '/onboarding';
   final exploring = loc == '/categories' || loc.startsWith('/categories/');
   final goingAdmin = loc.startsWith('/admin');
-  final payingStatus = (loc == '/pay/success' || loc == '/pay/cancel');
   // One-time last-route restore when starting from onboarding/root
   if (signedIn && !_didRestoreLastRoute && (onboarding || loc == '/')) {
     try {
@@ -242,7 +224,7 @@ FutureOr<String?> _redirect(
   }
   // Not signed in: allow auth/onboarding/explore; otherwise push to /auth
   if (!signedIn) {
-    if (loggingIn || registering || onboarding || exploring || payingStatus) {
+    if (loggingIn || registering || onboarding || exploring) {
       return null;
     }
     return '/auth';
@@ -253,10 +235,6 @@ FutureOr<String?> _redirect(
     return '/dashboard';
   }
   if (goingAdmin && (user?.role != 'admin')) return '/dashboard';
-  if (payingStatus) {
-    final active = ref.read(paymentFlowActiveProvider);
-    if (!active) return '/dashboard';
-  }
   return null;
 }
 

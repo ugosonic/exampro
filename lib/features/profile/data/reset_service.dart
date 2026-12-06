@@ -27,7 +27,6 @@ class ResetService {
         'reports',
         'daily_goals',
         'app_settings',
-        'payments',
         'users',
         'subcategories',
         'categories',
@@ -46,5 +45,6 @@ class ResetService {
   }
 }
 
-final resetServiceProvider = Provider<ResetService>((ref) => ResetService(ref.watch(dbProvider), ref.watch(tokenStoreProvider)));
-
+final resetServiceProvider = Provider<ResetService>(
+  (ref) => ResetService(ref.watch(dbProvider), ref.watch(tokenStoreProvider)),
+);

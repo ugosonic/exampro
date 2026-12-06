@@ -6,7 +6,6 @@ import 'package:citizentest/core/db/app_database.dart';
 import 'package:citizentest/features/admin/data/email_api.dart';
 import 'package:citizentest/core/network/dio_client.dart';
 import 'package:citizentest/core/config/env_loader.dart';
-import 'package:citizentest/features/payments/presentation/checkout_webview.dart';
 import 'package:citizentest/features/sync/data/sync_repository.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:dio/dio.dart';
@@ -29,7 +28,7 @@ class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 7, vsync: this);
+    _tabController = TabController(length: 6, vsync: this);
   }
 
   @override
@@ -74,7 +73,6 @@ class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen>
                 _QuestionsTab(),
                 _UsersTab(),
                 _ReportsTab(),
-                _PaymentsTab(),
               ],
             ),
           ),
@@ -654,7 +652,6 @@ class _AdminCardsBar extends StatelessWidget {
       ('Questions', Icons.question_answer),
       ('Users', Icons.people_alt),
       ('Reports', Icons.report_problem),
-      ('Payments', Icons.payment),
     ];
     return SizedBox(
       height: 112,
@@ -1101,9 +1098,7 @@ class _UsersTabState extends ConsumerState<_UsersTab> {
                       }
                     }),
                     title: Text(u.email),
-                    subtitle: Text(
-                      'Role: ${u.role} | ${u.isPro ? 'Pro' : 'Free'}',
-                    ),
+                    subtitle: Text('Role: ${u.role}'),
                     secondary: IconButton(
                       icon: const Icon(Icons.more_vert),
                       tooltip: 'Manage user',
@@ -1150,8 +1145,8 @@ class _UsersTabState extends ConsumerState<_UsersTab> {
         .toList();
     if (emails.isEmpty) return;
     final subject = _template == 1
-        ? 'Welcome to Citizenship Test'
-        : 'Citizenship Test Update';
+        ? 'Welcome to Life in the Uk (Free)'
+        : 'Life in the Uk (Free) Update';
     final text = _template == 1 ? _tplWelcome() : _tplUpdate();
     final html = _template == 1 ? _tplWelcomeHtml() : _tplUpdateHtml();
     try {
@@ -1171,13 +1166,13 @@ class _UsersTabState extends ConsumerState<_UsersTab> {
   }
 
   String _tplWelcome() =>
-      'Hello,\n\nWelcome to Citizenship Test!\n\nStart practicing by exploring categories and selecting an exam.\n\nBest regards,\nCitizenship Test Team';
+      'Hello,\n\nWelcome to Life in the Uk (Free)!\n\nStart practicing by exploring categories and selecting an exam.\n\nBest regards,\nLife in the Uk (Free) Team';
   String _tplUpdate() =>
-      'Hello,\n\nWe have added new practice exams and performance analytics.\nLog in to check them out!\n\nBest regards,\nCitizenship Test Team';
+      'Hello,\n\nWe have added new practice exams and performance analytics.\nLog in to check them out!\n\nBest regards,\nLife in the Uk (Free) Team';
   String _tplWelcomeHtml() =>
-      '<html><body style="font-family: Arial, sans-serif"><h2>Welcome to Citizenship Test</h2><p>Start practicing by exploring categories and selecting an exam.</p><p>Best regards,<br/>Citizenship Test Team</p></body></html>';
+      '<html><body style="font-family: Arial, sans-serif"><h2>Welcome to Life in the Uk (Free)</h2><p>Start practicing by exploring categories and selecting an exam.</p><p>Best regards,<br/>Life in the Uk (Free) Team</p></body></html>';
   String _tplUpdateHtml() =>
-      '<html><body style="font-family: Arial, sans-serif"><h2>Latest Updates</h2><p>We added new practice exams and performance analytics. Log in to check them out!</p><p>Best regards,<br/>Citizenship Test Team</p></body></html>';
+      '<html><body style="font-family: Arial, sans-serif"><h2>Latest Updates</h2><p>We added new practice exams and performance analytics. Log in to check them out!</p><p>Best regards,<br/>Life in the Uk (Free) Team</p></body></html>';
 }
 
 class _ManageUserSheet extends ConsumerStatefulWidget {
@@ -1188,7 +1183,6 @@ class _ManageUserSheet extends ConsumerStatefulWidget {
 }
 
 class _ManageUserSheetState extends ConsumerState<_ManageUserSheet> {
-  String _currency = 'GBP';
   bool _busy = false;
   bool _roleBusy = false;
   late String _role;
@@ -1200,71 +1194,6 @@ class _ManageUserSheetState extends ConsumerState<_ManageUserSheet> {
     super.initState();
     final r = widget.user.role.trim().toLowerCase();
     _role = (r == 'admin') ? 'admin' : 'user';
-  }
-
-  Future<int?> _priceMinor(String cur) async {
-    final repo = ref.read(adminRepositoryProvider);
-    final key = cur == 'GBP' ? 'price_gbp_minor' : 'price_usd_minor';
-    final v = await repo.getSetting(key);
-    return int.tryParse(v ?? '');
-  }
-
-  Future<void> _upgrade() async {
-    final navigator = Navigator.of(context);
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    setState(() => _busy = true);
-    final env = await ref.read(envLoaderProvider.future);
-    final url = _currency == 'GBP'
-        ? env.stripeCheckoutUrlGbp
-        : env.stripeCheckoutUrlUsd;
-    if (url.isEmpty) {
-      messenger?.showSnackBar(
-        const SnackBar(content: Text('Checkout not configured')),
-      );
-      setState(() => _busy = false);
-      return;
-    }
-    final res = await navigator.push<CheckoutWebViewResult>(
-      MaterialPageRoute(builder: (_) => CheckoutWebView(checkoutUrl: url)),
-    );
-    if (!mounted) return;
-    if (res?.success != true) {
-      messenger?.showSnackBar(
-        const SnackBar(content: Text('Payment not completed')),
-      );
-      setState(() => _busy = false);
-      return;
-    }
-    final repo = ref.read(adminRepositoryProvider);
-    final amount =
-        await _priceMinor(_currency) ?? (_currency == 'GBP' ? 1999 : 1999);
-    await repo.addPayment(
-      email: widget.user.email,
-      amountMinor: amount,
-      currency: _currency,
-    );
-    await repo.setUserPro(widget.user.email, true);
-    if (mounted) {
-      messenger?.showSnackBar(
-        SnackBar(content: Text('Upgraded ${widget.user.email} to Pro')),
-      );
-      navigator.pop();
-    }
-    setState(() => _busy = false);
-  }
-
-  Future<void> _downgrade() async {
-    setState(() => _busy = true);
-    await ref
-        .read(adminRepositoryProvider)
-        .setUserPro(widget.user.email, false);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Set ${widget.user.email} to Basic')),
-      );
-      Navigator.of(context).pop();
-    }
-    setState(() => _busy = false);
   }
 
   Future<void> _changeRole(String nextRole) async {
@@ -1320,8 +1249,6 @@ class _ManageUserSheetState extends ConsumerState<_ManageUserSheet> {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
-              Text('Current: ${widget.user.isPro ? 'Pro' : 'Free'}'),
-              const SizedBox(height: 12),
               const Text('Privilege'),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
@@ -1342,49 +1269,6 @@ class _ManageUserSheetState extends ConsumerState<_ManageUserSheet> {
                 const SizedBox(height: 8),
                 const LinearProgressIndicator(minHeight: 2),
               ],
-              const SizedBox(height: 12),
-              const Text('Currency'),
-              RadioGroup<String>(
-                groupValue: _currency,
-                onChanged: (value) {
-                  if (_busy || value == null) return;
-                  setState(() => _currency = value);
-                },
-                child: const Column(
-                  children: [
-                    RadioListTile<String>(value: 'GBP', title: Text('GBP')),
-                    RadioListTile<String>(value: 'USD', title: Text('USD')),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: _busy ? null : _upgrade,
-                      child: _busy
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('Upgrade via Stripe'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _busy ? null : _downgrade,
-                      child: const Text('Downgrade to Basic'),
-                    ),
-                  ),
-                ],
-              ),
               const Divider(height: 24),
               Text(
                 'Send custom message',
@@ -1591,204 +1475,6 @@ class _PagedList<T> extends StatefulWidget {
   });
   @override
   State<_PagedList<T>> createState() => _PagedListState<T>();
-}
-
-class _PaymentsTab extends ConsumerStatefulWidget {
-  @override
-  ConsumerState<_PaymentsTab> createState() => _PaymentsTabState();
-}
-
-class _PaymentsTabState extends ConsumerState<_PaymentsTab> {
-  final gbpCtrl = TextEditingController();
-  final usdCtrl = TextEditingController();
-  final _controller = ScrollController();
-  final List<Payment> _items = [];
-  bool _loading = false;
-  int _page = 0;
-  final int _size = 25;
-
-  @override
-  void initState() {
-    super.initState();
-    _initPrices();
-    _loadMore();
-    _controller.addListener(() {
-      if (_controller.position.pixels >=
-              _controller.position.maxScrollExtent - 200 &&
-          !_loading) {
-        _loadMore();
-      }
-    });
-  }
-
-  Future<void> _initPrices() async {
-    final repo = ref.read(adminRepositoryProvider);
-    final gbpMinor =
-        int.tryParse((await repo.getSetting('price_gbp_minor')) ?? '1999') ??
-        1999;
-    final usdMinor =
-        int.tryParse((await repo.getSetting('price_usd_minor')) ?? '1999') ??
-        1999;
-    gbpCtrl.text = (gbpMinor / 100).toStringAsFixed(2);
-    usdCtrl.text = (usdMinor / 100).toStringAsFixed(2);
-    setState(() {});
-  }
-
-  Future<void> _savePrices() async {
-    final repo = ref.read(adminRepositoryProvider);
-    int toMinor(String s) {
-      final v = double.tryParse(s.trim().replaceAll(',', '')) ?? 0.0;
-      return (v * 100).round();
-    }
-
-    await repo.setSetting('price_gbp_minor', toMinor(gbpCtrl.text).toString());
-    await repo.setSetting('price_usd_minor', toMinor(usdCtrl.text).toString());
-    if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Prices saved')));
-    }
-  }
-
-  Future<void> _loadMore() async {
-    setState(() => _loading = true);
-    List<Payment> more = const [];
-    // Try online list first
-    try {
-      final dio = ref.read(dioProvider);
-      final res = await dio.get(
-        '/admin/payments',
-        queryParameters: {'limit': _size, 'offset': _page * _size},
-      );
-      final list = (res.data as List? ?? const [])
-          .cast<Map>()
-          .map((m) => (m).cast<String, dynamic>())
-          .toList();
-      more = [
-        for (final m in list)
-          Payment(
-            id: (m['id'] as num).toInt(),
-            userEmail: (m['user_email'] as String?) ?? '',
-            amountMinor: (m['amount_minor'] as num?)?.toInt() ?? 0,
-            currency: (m['currency'] as String?) ?? 'GBP',
-            stripePaymentIntentId: (m['stripe_session_id'] as String?) ?? '',
-            status: (m['status'] as String?) ?? 'paid',
-            refunded: (m['refunded'] as bool?) ?? false,
-            createdAt:
-                DateTime.tryParse((m['created_at'] as String?) ?? '') ??
-                DateTime.now(),
-          ),
-      ];
-    } on DioException catch (_) {
-      // Fallback to local DB
-      final repo = ref.read(adminRepositoryProvider);
-      more = await repo.listPayments(limit: _size, offset: _page * _size);
-    } catch (_) {
-      final repo = ref.read(adminRepositoryProvider);
-      more = await repo.listPayments(limit: _size, offset: _page * _size);
-    }
-    if (!mounted) return;
-    setState(() {
-      _page++;
-      _items.addAll(more);
-      _loading = false;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(12.0),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: gbpCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(labelText: 'GBP'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: TextField(
-                  controller: usdCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(labelText: 'USD (\$)'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              FilledButton(onPressed: _savePrices, child: const Text('Save')),
-            ],
-          ),
-        ),
-        Expanded(
-          child: ListView.builder(
-            controller: _controller,
-            itemCount: _items.length + 1,
-            itemBuilder: (_, i) {
-              if (i == _items.length) {
-                return Padding(
-                  padding: const EdgeInsets.all(12.0),
-                  child: _loading
-                      ? const Center(child: CircularProgressIndicator())
-                      : const SizedBox.shrink(),
-                );
-              }
-              final p = _items[i];
-              return Card(
-                child: ListTile(
-                  title: Text(
-                    '${p.userEmail} - ${p.currency} ${(p.amountMinor / 100).toStringAsFixed(2)}',
-                  ),
-                  subtitle: Text(
-                    '${p.status} - ${p.createdAt.toLocal()}'.split('.').first,
-                  ),
-                  trailing: p.refunded
-                      ? const Text('Refunded')
-                      : TextButton(
-                          onPressed: () async {
-                            // Try server-side refund first
-                            try {
-                              final dio = ref.read(dioProvider);
-                              await dio.post(
-                                '/admin/refund',
-                                data: {'id': p.id},
-                              );
-                              setState(
-                                () => _items[i] = p.copyWith(
-                                  refunded: true,
-                                  status: 'refunded',
-                                ),
-                              );
-                            } catch (_) {
-                              // Fallback: mark refunded locally only
-                              await ref
-                                  .read(adminRepositoryProvider)
-                                  .markRefunded(p.id);
-                              setState(
-                                () => _items[i] = p.copyWith(
-                                  refunded: true,
-                                  status: 'refunded',
-                                ),
-                              );
-                            }
-                          },
-                          child: const Text('Refund'),
-                        ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 class _PagedListState<T> extends State<_PagedList<T>> {

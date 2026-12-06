@@ -92,24 +92,13 @@ CREATE INDEX IF NOT EXISTS idx_choices_q ON choices(question_id);
 CREATE INDEX IF NOT EXISTS idx_eq_exam ON exam_questions(exam_id);
 CREATE INDEX IF NOT EXISTS idx_eq_question ON exam_questions(question_id);
 
--- Optional: Users / Payments (for online auth and billing)
+-- Users (for online authentication and roles)
 CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY,
   email TEXT UNIQUE NOT NULL,
   password_hash TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'user',
   is_pro BOOLEAN NOT NULL DEFAULT FALSE
-);
-
-CREATE TABLE IF NOT EXISTS payments (
-  id SERIAL PRIMARY KEY,
-  user_email TEXT NOT NULL,
-  amount_minor INT NOT NULL,
-  currency TEXT NOT NULL,
-  stripe_payment_intent_id TEXT NOT NULL DEFAULT '',
-  status TEXT NOT NULL DEFAULT 'paid',
-  refunded BOOLEAN NOT NULL DEFAULT FALSE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- Triggers to bump content version automatically on changes

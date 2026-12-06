@@ -1123,50 +1123,6 @@ class AdminRepository {
     return row?.value;
   }
 
-  // Payments
-  Future<List<Payment>> listPayments({int limit = 50, int offset = 0}) async {
-    return await (_db.select(_db.payments)
-          ..orderBy([(p) => drift.OrderingTerm.desc(p.createdAt)])
-          ..limit(limit, offset: offset))
-        .get();
-  }
-
-  Future<int> addPayment({
-    required String email,
-    required int amountMinor,
-    required String currency,
-    String intentId = '',
-    String status = 'paid',
-  }) async {
-    return await _db
-        .into(_db.payments)
-        .insert(
-          PaymentsCompanion.insert(
-            userEmail: email,
-            amountMinor: amountMinor,
-            currency: currency,
-            stripePaymentIntentId: drift.Value(intentId),
-            status: drift.Value(status),
-          ),
-        );
-  }
-
-  Future<void> markRefunded(int id) async {
-    await (_db.update(_db.payments)..where((p) => p.id.equals(id))).write(
-      PaymentsCompanion(
-        refunded: const drift.Value(true),
-        status: const drift.Value('refunded'),
-      ),
-    );
-  }
-
-  Future<void> setUserPro(String email, bool isPro) async {
-    await (_db.update(_db.users)..where((u) => u.email.equals(email))).write(
-      UsersCompanion(isPro: drift.Value(isPro)),
-    );
-    _updateCachedUser(email, isPro: isPro);
-  }
-
   Future<void> setUserRole({
     required int userId,
     required String email,

@@ -7,8 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:citizentest/common/widgets/neon_glass.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:citizentest/core/db/db_provider.dart';
-import 'package:citizentest/features/auth/application/auth_session.dart';
 import 'package:citizentest/core/config/env_loader.dart';
 import 'package:citizentest/core/text/text_sanitizer.dart';
 
@@ -18,8 +16,6 @@ class CategoriesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final catsAsync = ref.watch(categoriesProvider);
-    final db = ref.watch(dbProvider);
-    final user = ref.watch(currentUserProvider);
     return Scaffold(
       appBar: AppBar(centerTitle: true, title: const TrText('Categories')),
       body: NeonBackground(
@@ -29,16 +25,8 @@ class CategoriesScreen extends ConsumerWidget {
               onRefresh: () async =>
                   ref.read(contentSyncBootstrapProvider).syncNow(force: true),
               child: FutureBuilder<bool>(
-                future: () async {
-                  if (user == null) return false;
-                  final row =
-                      await (db.select(db.users)
-                            ..where((u) => u.email.equals(user.email)))
-                          .getSingleOrNull();
-                  return row?.isPro ?? false;
-                }(),
+                future: Future<bool>.value(true),
                 builder: (context, isProSnap) {
-                  final isPro = isProSnap.data ?? false;
                   return NeonGlassCard(
                     child: GridView.builder(
                       // Make categories (Explore) scrollable
@@ -64,11 +52,7 @@ class CategoriesScreen extends ConsumerWidget {
                             Theme.of(context).brightness == Brightness.dark;
                         return TapScale(
                           onTap: () {
-                            if (c.locked && !isPro) {
-                              context.go('/upgrade');
-                            } else {
-                              context.go('/categories/${c.id}');
-                            }
+                            context.go('/categories/${c.id}');
                           },
                           child: NeonGlassCard(
                             borderRadius: 16,
@@ -81,27 +65,6 @@ class CategoriesScreen extends ConsumerWidget {
                               ),
                               child: Stack(
                                 children: [
-                                  if (c.locked && !isPro)
-                                    Positioned(
-                                      top: 8,
-                                      right: 8,
-                                      child: Container(
-                                        decoration: BoxDecoration(
-                                          color: Colors.black.withValues(
-                                            alpha: 0.5,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                        ),
-                                        padding: const EdgeInsets.all(6),
-                                        child: const Icon(
-                                          Icons.lock,
-                                          size: 16,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ),
                                   Center(
                                     child: Column(
                                       mainAxisSize: MainAxisSize.min,

@@ -8,7 +8,9 @@ import 'package:go_router/go_router.dart';
 import 'widgets/language_picker.dart';
 
 class OnboardingScreen extends ConsumerWidget {
-  const OnboardingScreen({super.key});
+  final int? footerYear;
+
+  const OnboardingScreen({super.key, this.footerYear});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -182,7 +184,10 @@ class OnboardingScreen extends ConsumerWidget {
                             Padding(
                               padding: EdgeInsets.only(top: hugeGap),
                               child: Center(
-                                child: ZenovFooter(color: footerColor),
+                                child: ZenovFooter(
+                                  color: footerColor,
+                                  year: footerYear,
+                                ),
                               ),
                             ),
                           ],

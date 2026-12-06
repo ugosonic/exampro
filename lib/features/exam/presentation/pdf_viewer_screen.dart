@@ -11,7 +11,13 @@ class PdfViewerScreen extends ConsumerStatefulWidget {
   final int? examId; // to persist progress
   final String? userEmail; // to persist progress
   final int initialPage;
-  const PdfViewerScreen({super.key, required this.source, this.examId, this.userEmail, this.initialPage = 0});
+  const PdfViewerScreen({
+    super.key,
+    required this.source,
+    this.examId,
+    this.userEmail,
+    this.initialPage = 0,
+  });
 
   @override
   ConsumerState<PdfViewerScreen> createState() => _PdfViewerScreenState();
@@ -34,7 +40,11 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
       final src = widget.source.trim();
       if (src.startsWith('http://') || src.startsWith('https://')) {
         final tmp = File(_tmpFilePath());
-        await Dio().download(src, tmp.path, options: Options(responseType: ResponseType.bytes));
+        await Dio().download(
+          src,
+          tmp.path,
+          options: Options(responseType: ResponseType.bytes),
+        );
         setState(() {
           _localPath = tmp.path;
           _loading = false;
@@ -61,7 +71,8 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
     }
   }
 
-  String _tmpFilePath() => '${Directory.systemTemp.path}/exam_${DateTime.now().millisecondsSinceEpoch}.pdf';
+  String _tmpFilePath() =>
+      '${Directory.systemTemp.path}/exam_${DateTime.now().millisecondsSinceEpoch}.pdf';
 
   @override
   Widget build(BuildContext context) {
@@ -70,28 +81,33 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : (_error != null)
-              ? Center(child: Text(_error!))
-              : (_localPath == null)
-                  ? const Center(child: Text('No PDF path'))
-                  : PDFView(
-                      filePath: _localPath!,
-                      enableSwipe: true,
-                      swipeHorizontal: true,
-                      autoSpacing: true,
-                      pageFling: true,
-                      defaultPage: widget.initialPage,
-                      onPageChanged: (page, total) async {
-                        _currentPage = page ?? 0;
-                        if (widget.examId != null && (widget.userEmail?.isNotEmpty ?? false)) {
-                          // Persist progress quietly
-                          try {
-                            await ref.read(examRepositoryProvider).savePdfProgress(
-                                  examId: widget.examId!, userEmail: widget.userEmail!, page: _currentPage,
-                                );
-                          } catch (_) {}
-                        }
-                      },
-                    ),
+          ? Center(child: Text(_error!))
+          : (_localPath == null)
+          ? const Center(child: Text('No PDF path'))
+          : PDFView(
+              filePath: _localPath!,
+              enableSwipe: true,
+              swipeHorizontal: true,
+              autoSpacing: true,
+              pageFling: true,
+              defaultPage: widget.initialPage,
+              onPageChanged: (page, total) async {
+                _currentPage = page ?? 0;
+                if (widget.examId != null &&
+                    (widget.userEmail?.isNotEmpty ?? false)) {
+                  // Persist progress quietly
+                  try {
+                    await ref
+                        .read(examRepositoryProvider)
+                        .savePdfProgress(
+                          examId: widget.examId!,
+                          userEmail: widget.userEmail!,
+                          page: _currentPage,
+                        );
+                  } catch (_) {}
+                }
+              },
+            ),
     );
   }
 }

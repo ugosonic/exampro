@@ -7,7 +7,8 @@ class FeatureFlags {
 }
 
 final featureFlagsProvider = Provider<FeatureFlags>((ref) {
-  final env = ref.watch(envLoaderProvider).maybeWhen(data: (e) => e, orElse: () => null);
+  final env = ref
+      .watch(envLoaderProvider)
+      .maybeWhen(data: (e) => e, orElse: () => null);
   return FeatureFlags(leaderboard: env?.featureLeaderboard ?? false);
 });
-

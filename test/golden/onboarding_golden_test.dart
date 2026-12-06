@@ -10,16 +10,12 @@ void main() {
       child: MaterialApp(
         home: TickerMode(
           enabled: false,
-          child: OnboardingScreen(),
+          child: OnboardingScreen(footerYear: 2025),
         ),
       ),
     );
-    await tester.pumpWidgetBuilder(
-      widget,
-      surfaceSize: const Size(430, 932),
-    );
+    await tester.pumpWidgetBuilder(widget, surfaceSize: const Size(430, 932));
     await tester.pump();
     await screenMatchesGolden(tester, 'onboarding_initial');
   });
 }
-

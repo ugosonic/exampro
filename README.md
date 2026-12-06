@@ -1,50 +1,64 @@
-# ExamPro – Native-feel Mobile App
+# Life in the Uk (Free)
 
-Store-ready Flutter app for exam practice (Android & iOS) with clean architecture, offline cache, DI, secure auth, accessibility, and production-ready UX.
+Flutter practice-test app for Android, iOS, web, and desktop. The app uses the public API at `https://citizentest.zenovtech.com`; all database, JWT, SMTP, Firebase Admin, and operator secrets stay on the server.
 
 ## Run
 
-- Flutter: 3.35.x, Dart 3.9.x
-- Windows devs: Enable Developer Mode (needed for Flutter plugin symlinks)
+Requirements: Flutter 3.35.x / Dart 3.9.x. Windows developers must enable Developer Mode for Flutter plugin symlinks.
 
-Steps:
-- Copy `assets/env/vc.env.example` to `assets/env/vc.env` and adjust values.
-- `flutter pub get`
-- `flutter run` (choose Android/iOS device)
+```sh
+flutter pub get
+flutter run
+```
 
-## Config (vc.env)
+No client `.env` file is used. To override the public API for a non-release build:
 
-- `API_BASE_URL` – backend base URL
-- `ENVIRONMENT` – development|staging|production
-- `ANALYTICS_ENABLED` – true|false
-- `FEATURE_LEADERBOARD` – true|false
-- `JWT_AUDIENCE`, `JWT_ISSUER` – token validation context
+```sh
+flutter run --dart-define=API_BASE_URL=https://citizentest.zenovtech.com
+```
 
-In CI, replace `assets/env/vc.env` per-flavor before build.
+Release builds reject non-HTTPS and loopback API origins.
 
-## Architecture
+## Production configuration
 
-- Feature modules: `features/{onboarding,auth,dashboard,catalog,exam,admin}`
-- State mgmt: Riverpod
-- Networking: Dio (+ auth interceptor, JWT)
-- Storage: SecureStorage (tokens) + Drift/SQLite (offline cache)
-- Routing: go_router with soft transitions
-- Theming: Light/Dark, WCAG-aware colors
-- A11y: Dynamic type, semantics, focusable controls
-- i18n: Flutter localizations wired; ready for locales
-- Telemetry: pluggable analytics (console default)
+The confirmed VPS deployment is:
 
-## Key Commands
+- Compose project: `/opt/citizentest/app/docker-compose.yml`
+- Server environment: `/opt/citizentest/app/.env`
+- Web root: `/var/www/citizentest-web`
+- Public origin: `https://citizentest.zenovtech.com`
+- Local API proxy target: `127.0.0.1:18000`
+- VPS database connection: private PostgreSQL Unix socket, enabled by `docker-compose.vps.yml`.
 
-- Format: `flutter format .`
-- Analyze: `flutter analyze`
-- Tests: `flutter test --update-goldens`
+The Flutter client must never contain `DATABASE_URL`, `JWT_SECRET`, SMTP credentials, Firebase Admin credentials, or other server secrets.
 
-## API Contract
+## Ads
 
-See `docs/api_contract.md` for REST endpoints used by the app (Auth, Catalog, Exams, Attempts, Analytics). The app ships with API mocks you can swap in development.
+Android and iOS use Google Mobile Ads interstitials with UMP consent. The repository ships with Google's test App IDs and interstitial unit IDs. Replace the manifest App IDs before release and pass production unit IDs at build time:
 
-Switch API to mock (local dev):
-- In `lib/features/auth/data/auth_api.dart` and `lib/features/catalog/data/catalog_api.dart`, swap `...Impl(dio)` with `...Mock()`.
+```sh
+flutter build appbundle --release \
+  --dart-define=API_BASE_URL=https://citizentest.zenovtech.com \
+  --dart-define=ADMOB_ANDROID_INTERSTITIAL_ID=ca-app-pub-REPLACE/REPLACE
+```
 
-Security: Access + refresh JWTs stored via secure storage. Interceptor adds `Authorization: Bearer ...`. Refresh flow is stubbed; implement `/auth/refresh` on the backend and wire `TokenStore.tryRefresh()`.
+```sh
+flutter build ipa --release \
+  --dart-define=API_BASE_URL=https://citizentest.zenovtech.com \
+  --dart-define=ADMOB_IOS_INTERSTITIAL_ID=ca-app-pub-REPLACE/REPLACE
+```
+
+AdMob's Flutter SDK supports Android and iOS, not Flutter web or desktop. Web monetization requires a separate AdSense or Google Ad Manager web setup.
+
+## Quality commands
+
+```sh
+dart format --output=none --set-exit-if-changed lib test tool
+flutter analyze
+flutter test
+flutter build web --release --dart-define=API_BASE_URL=https://citizentest.zenovtech.com
+```
+
+See `AUDIT_REPORT.md` for the audit findings and `docs/api_contract.md` for the API contract.
+
+Pushes to `main` run the API and/or web deployment workflows when their files change. API deployments check database connectivity; web deployments retain the previous release and expose the deployed commit at `/deployment.json`. See `docs/DEPLOY_HOSTINGER.md` for the production paths and commands.

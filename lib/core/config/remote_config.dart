@@ -3,7 +3,6 @@ import 'package:citizentest/core/network/dio_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class RemoteConfig {
-  final bool upgradeDisabled;
   final String? latestVersion; // e.g. "1.2.0"
   final String? minVersion; // e.g. "1.0.5" (force update if below)
   final bool forceUpdate; // hard override to force update
@@ -11,7 +10,6 @@ class RemoteConfig {
   final String? iosStoreUrl; // App Store listing URL
 
   const RemoteConfig({
-    required this.upgradeDisabled,
     this.latestVersion,
     this.minVersion,
     this.forceUpdate = false,
@@ -21,22 +19,24 @@ class RemoteConfig {
 }
 
 final remoteConfigProvider = FutureProvider<RemoteConfig>((ref) async {
-  final env = ref.watch(envLoaderProvider).maybeWhen(data: (e) => e, orElse: () => null);
+  final env = ref
+      .watch(envLoaderProvider)
+      .maybeWhen(data: (e) => e, orElse: () => null);
   if (env == null || env.apiBaseUrl.isEmpty) {
-    return const RemoteConfig(upgradeDisabled: false);
+    return const RemoteConfig();
   }
   final dio = ref.watch(dioProvider);
   try {
     final res = await dio.get('/config');
-    final data = res.data is Map<String, dynamic> ? res.data as Map<String, dynamic> : <String, dynamic>{};
-    final disabled = (data['upgrade_disabled'] as bool?) ?? false;
+    final data = res.data is Map<String, dynamic>
+        ? res.data as Map<String, dynamic>
+        : <String, dynamic>{};
     final latest = data['latest_version'] as String?;
     final min = data['min_version'] as String?;
     final force = (data['force_update'] as bool?) ?? false;
     final playUrl = data['android_store_url'] as String?;
     final iosUrl = data['ios_store_url'] as String?;
     return RemoteConfig(
-      upgradeDisabled: disabled,
       latestVersion: latest,
       minVersion: min,
       forceUpdate: force,
@@ -44,6 +44,6 @@ final remoteConfigProvider = FutureProvider<RemoteConfig>((ref) async {
       iosStoreUrl: iosUrl,
     );
   } catch (_) {
-    return const RemoteConfig(upgradeDisabled: false);
+    return const RemoteConfig();
   }
 });

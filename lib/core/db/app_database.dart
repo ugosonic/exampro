@@ -158,18 +158,6 @@ class AppSettings extends Table {
   Set<Column> get primaryKey => {key};
 }
 
-class Payments extends Table {
-  IntColumn get id => integer().autoIncrement()();
-  TextColumn get userEmail => text()();
-  IntColumn get amountMinor => integer()();
-  TextColumn get currency => text()();
-  TextColumn get stripePaymentIntentId =>
-      text().withDefault(const Constant(''))();
-  TextColumn get status => text().withDefault(const Constant('paid'))();
-  BoolColumn get refunded => boolean().withDefault(const Constant(false))();
-  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
-}
-
 @DriftDatabase(
   tables: [
     Categories,
@@ -188,7 +176,6 @@ class Payments extends Table {
     Reports,
     DailyGoals,
     AppSettings,
-    Payments,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -267,9 +254,6 @@ class AppDatabase extends _$AppDatabase {
         }
         if (!await _tableExists('app_settings')) {
           await m.createTable(appSettings);
-        }
-        if (!await _tableExists('payments')) {
-          await m.createTable(payments);
         }
       }
       if (from < 11) {

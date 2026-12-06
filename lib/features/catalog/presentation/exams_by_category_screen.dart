@@ -9,6 +9,7 @@ import 'package:drift/drift.dart' as drift;
 import 'package:citizentest/core/config/env_loader.dart';
 import 'package:citizentest/features/catalog/data/content_api.dart';
 import 'package:citizentest/core/text/text_sanitizer.dart';
+import 'package:citizentest/core/ads/ad_service.dart';
 
 class ExamsByCategoryScreen extends ConsumerWidget {
   final String categoryId;
@@ -55,14 +56,6 @@ class ExamsByCategoryScreen extends ConsumerWidget {
             final list = await repo.exams(categoryId: id);
             final user = ref.read(currentUserProvider);
             final email = user?.email ?? 'guest@local';
-            bool isPro = false;
-            if (user != null) {
-              final row = await (db.select(
-                db.users,
-              )..where((u) => u.email.equals(user.email))).getSingleOrNull();
-              isPro = row?.isPro ?? false;
-            }
-            final catLocked = await repo.isCategoryLocked(id);
             // Build subcategory info (name/locked) using remote when available
             final env = ref
                 .read(envLoaderProvider)
@@ -110,9 +103,7 @@ class ExamsByCategoryScreen extends ConsumerWidget {
             final completed = completedRows.map((a) => a.examId).toSet();
             return (
               exams: list,
-              catLocked: catLocked,
               subLocked: subLocked,
-              isPro: isPro,
               subs: subs,
               completed: completed,
             );
@@ -131,9 +122,6 @@ class ExamsByCategoryScreen extends ConsumerWidget {
             }
             final data = snapshot.data!;
             final exams = data.exams as List;
-            final catLocked = data.catLocked;
-            final subLocked = (data.subLocked as Map);
-            final isPro = data.isPro;
             final List<Map<String, dynamic>> subs = (data.subs as List)
                 .cast<Map<String, dynamic>>();
             final completed = (data.completed as Set);
@@ -166,7 +154,14 @@ class ExamsByCategoryScreen extends ConsumerWidget {
                   ),
                   subtitle: const Text('Immediate feedback - No timer'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.go('/player/0?mode=practice&cat=$id'),
+                  onTap: () async {
+                    await ref
+                        .read(adServiceProvider)
+                        .showInterstitial(AdPlacement.beforeTest);
+                    if (context.mounted) {
+                      context.go('/player/0?mode=practice&cat=$id');
+                    }
+                  },
                 ),
               ),
               const SizedBox(height: 12),
@@ -189,11 +184,6 @@ class ExamsByCategoryScreen extends ConsumerWidget {
                 ),
               );
               for (final e in bySub[k]!) {
-                final locked =
-                    !isPro &&
-                    (catLocked ||
-                        (e.subcategoryId != null &&
-                            (subLocked[e.subcategoryId] == true)));
                 final grad = _themeGradient(e.themeKey ?? 0);
                 children.add(
                   Container(
@@ -233,20 +223,13 @@ class ExamsByCategoryScreen extends ConsumerWidget {
                           color: Colors.white.withValues(alpha: 0.85),
                         ),
                       ),
-                      trailing: locked
-                          ? const Icon(Icons.lock, color: Colors.white)
-                          : (completed.contains(e.id)
-                                ? const Icon(
-                                    Icons.check_circle,
-                                    color: Colors.white,
-                                  )
-                                : const Icon(
-                                    Icons.chevron_right,
-                                    color: Colors.white,
-                                  )),
-                      onTap: () => locked
-                          ? context.go('/upgrade')
-                          : context.go('/exam/${e.id}'),
+                      trailing: completed.contains(e.id)
+                          ? const Icon(Icons.check_circle, color: Colors.white)
+                          : const Icon(
+                              Icons.chevron_right,
+                              color: Colors.white,
+                            ),
+                      onTap: () => context.go('/exam/${e.id}'),
                     ),
                   ),
                 );

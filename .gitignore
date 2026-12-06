@@ -32,6 +32,7 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+/test/golden/failures/
 **/node_modules/
 
 # Symbolication related
@@ -49,7 +50,7 @@ app.*.map.json
 .env
 .env.*
 !.env.example
-assets/env/vc.env
+assets/env/*.env
 assets/env/*.local
 server/express/.env
 server/fastapi/.env
@@ -76,3 +77,4 @@ id_ed25519
 
 # Local deployment artifacts
 *.tar.gz
+DEPLOYED_API_COMMIT

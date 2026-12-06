@@ -6,7 +6,10 @@ List<Map<String, dynamic>> parseCsvQuestions(String csv) {
   // body, option1, option2, ... optionN, answers, explanation, multiple(optional)
   // - answers: 1-based indices separated by '|', e.g. "2|3"
 
-  final converter = const CsvToListConverter(eol: '\n', shouldParseNumbers: false);
+  final converter = const CsvToListConverter(
+    eol: '\n',
+    shouldParseNumbers: false,
+  );
   // Normalize newlines to \n to satisfy converter eol behavior
   final normalized = csv.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
   final rows = converter.convert(normalized);
@@ -14,7 +17,8 @@ List<Map<String, dynamic>> parseCsvQuestions(String csv) {
 
   // If first row looks like header (contains 'body'), skip it
   int start = 0;
-  if (rows.first.isNotEmpty && rows.first.first.toString().toLowerCase().contains('body')) {
+  if (rows.first.isNotEmpty &&
+      rows.first.first.toString().toLowerCase().contains('body')) {
     start = 1;
   }
 
@@ -33,7 +37,11 @@ List<Map<String, dynamic>> parseCsvQuestions(String csv) {
         : null; // infer later if not provided
 
     final body = row.first.trim();
-    final options = row.sublist(1, row.length - (hasMultiple ? 3 : 2)).map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+    final options = row
+        .sublist(1, row.length - (hasMultiple ? 3 : 2))
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
     final answers = answersCell
         .split('|')
         .map((s) => int.tryParse(s.trim()) ?? 0)
@@ -55,14 +63,15 @@ List<Map<String, dynamic>> parseCsvQuestions(String csv) {
 List<Map<String, dynamic>> parseJsonQuestions(dynamic json) {
   if (json is List) {
     // Normalize legacy keys: allow 'text' in place of 'body'
-    return json
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .map((m) {
-          if (m.containsKey('text') && !m.containsKey('body')) m['body'] = m['text'];
-          m['multiple'] = m['multiple'] ?? ((m['answers'] is List && (m['answers'] as List).length > 1));
-          return m;
-        })
-        .toList();
+    return json.map((e) => Map<String, dynamic>.from(e as Map)).map((m) {
+      if (m.containsKey('text') && !m.containsKey('body')) {
+        m['body'] = m['text'];
+      }
+      m['multiple'] =
+          m['multiple'] ??
+          ((m['answers'] is List && (m['answers'] as List).length > 1));
+      return m;
+    }).toList();
   }
   return [];
 }

@@ -17,81 +17,35 @@ class AuthRepository {
   AuthRepository(this._db, this._tokenStore, [this._remote]);
 
   Future<auth_models.User> signIn(String email, String password) async {
-    if (_remote != null) {
-      final tokens = await _remote.signIn(email: email, password: password);
-      final user = await _remoteUser(tokens.access, fallbackEmail: email);
-      await _tokenStore.save(
-        TokenBundle(
-          accessToken: tokens.access,
-          refreshToken: tokens.refresh,
-          userId: user.id,
-          email: user.email,
-        ),
-      );
-      await _upsertLocalUser(user, password: password);
-      return user;
-    }
-    final existing = await (_db.select(
-      _db.users,
-    )..where((u) => u.email.equals(email))).getSingleOrNull();
-    if (existing == null || existing.password != password) {
-      throw Exception('Invalid credentials');
-    }
-    final uid = existing.id.toString();
+    if (_remote == null) throw StateError('API is not configured');
+    final tokens = await _remote.signIn(email: email, password: password);
+    final user = await _remoteUser(tokens.access, fallbackEmail: email);
     await _tokenStore.save(
       TokenBundle(
-        accessToken: randToken('access', uid),
-        refreshToken: randToken('refresh', uid),
-        userId: uid,
-        email: existing.email,
+        accessToken: tokens.access,
+        refreshToken: tokens.refresh,
+        userId: user.id,
+        email: user.email,
       ),
     );
-    return auth_models.User(
-      id: uid,
-      email: existing.email,
-      role: existing.role,
-    );
+    await _upsertLocalUser(user);
+    return user;
   }
 
   Future<auth_models.User> register(String email, String password) async {
-    if (_remote != null) {
-      final tokens = await _remote.register(email: email, password: password);
-      final user = await _remoteUser(tokens.access, fallbackEmail: email);
-      await _tokenStore.save(
-        TokenBundle(
-          accessToken: tokens.access,
-          refreshToken: tokens.refresh,
-          userId: user.id,
-          email: user.email,
-        ),
-      );
-      await _upsertLocalUser(user, password: password);
-      return user;
-    }
-    final count = await _db
-        .customSelect('SELECT COUNT(*) AS c FROM users')
-        .getSingle()
-        .then((r) => r.data['c'] as int);
-    final role = count == 0 ? 'admin' : 'user';
-    final id = await _db
-        .into(_db.users)
-        .insert(
-          db.UsersCompanion.insert(
-            email: email,
-            password: password,
-            role: drift.Value(role),
-          ),
-        );
-    final uid = id.toString();
+    if (_remote == null) throw StateError('API is not configured');
+    final tokens = await _remote.register(email: email, password: password);
+    final user = await _remoteUser(tokens.access, fallbackEmail: email);
     await _tokenStore.save(
       TokenBundle(
-        accessToken: randToken('access', uid),
-        refreshToken: randToken('refresh', uid),
-        userId: uid,
-        email: email,
+        accessToken: tokens.access,
+        refreshToken: tokens.refresh,
+        userId: user.id,
+        email: user.email,
       ),
     );
-    return auth_models.User(id: uid, email: email, role: role);
+    await _upsertLocalUser(user);
+    return user;
   }
 
   Future<auth_models.User> me() async {
@@ -188,10 +142,7 @@ class AuthRepository {
     }
   }
 
-  Future<void> _upsertLocalUser(
-    auth_models.User user, {
-    String? password,
-  }) async {
+  Future<void> _upsertLocalUser(auth_models.User user) async {
     final existing = await (_db.select(
       _db.users,
     )..where((u) => u.email.equals(user.email))).getSingleOrNull();
@@ -201,7 +152,7 @@ class AuthRepository {
           .insert(
             db.UsersCompanion.insert(
               email: user.email,
-              password: password ?? '',
+              password: '',
               role: drift.Value(user.role),
             ),
             mode: drift.InsertMode.insertOrIgnore,
@@ -213,9 +164,7 @@ class AuthRepository {
     )..where((u) => u.email.equals(user.email))).write(
       db.UsersCompanion(
         role: drift.Value(user.role),
-        password: password != null
-            ? drift.Value(password)
-            : const drift.Value.absent(),
+        password: const drift.Value(''),
       ),
     );
   }

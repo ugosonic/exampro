@@ -1,66 +1,66 @@
-Hostinger VPS Deployment (API Mode)
+# VPS deployment
 
-Prereqs
-- Domain pointed to your VPS public IP (e.g., api.example.com)
-- Neon Postgres project with a DATABASE_URL (Serverless w/ pooled connection recommended)
-- SSH access to VPS
+These paths were verified on 6 December 2026. Do not deploy to the stale `/opt/exampro` tree.
 
-Initialize Neon DB (once)
-- Open the Neon SQL console (or connect with psql) and run the schema in `db/neon_schema.sql` to create the content tables the API expects (categories, subcategories, exams, questions, choices, exam_questions, exam_grade_bands, links, etc.).
-- This schema also includes `exams.pdf_url` which the server uses when importing snapshots. If you created tables earlier, ensure this column exists:
-  - ALTER TABLE exams ADD COLUMN IF NOT EXISTS pdf_url TEXT NOT NULL DEFAULT '';
+## Active layout
 
-Install Docker on VPS
-- sudo apt-get update && sudo apt-get install -y ca-certificates curl gnupg
-- sudo install -m 0755 -d /etc/apt/keyrings
-- curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
-- echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo $VERSION_CODENAME) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
-- sudo apt-get update && sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+- Repository and Compose working directory: `/opt/citizentest/app`
+- Compose file: `/opt/citizentest/app/docker-compose.yml`
+- VPS override: `/opt/citizentest/app/docker-compose.vps.yml`
+- Server environment: `/opt/citizentest/app/.env`
+- Uploaded media: `/opt/citizentest/app/server/uploads`
+- Firebase Admin secrets: `/opt/citizentest/app/server/express/secrets`
+- Web root: `/var/www/citizentest-web`
+- Nginx site: `/etc/nginx/sites-enabled/citizentest.zenovtech.com`
+- Public origin: `https://citizentest.zenovtech.com`
+- API bind: `127.0.0.1:18000` to container port `8000`
+- Database: host PostgreSQL through `/var/run/postgresql`, mounted read-only into the API. The VPS override sets `DB_SOCKET_PATH`; the base configuration continues to support a remote TCP database.
+- PostgreSQL `pg_hba.conf` must allow the app's existing database/user pair using `local ... scram-sha-256`, before the general peer-authentication rule. Reload PostgreSQL after adding that scoped rule; a database restart and public database port are unnecessary.
 
-Clone project
-- sudo mkdir -p /opt/exampro && sudo chown $USER:$USER /opt/exampro
-- cd /opt/exampro
-- git clone https://github.com/<you>/<repo>.git .
+## Update the API
 
-Configure env
-- cp .env.example .env
-- Edit .env and set:
-  - DATABASE_URL=postgres://... (Neon)
-  - SYNC_ADMIN_TOKEN=... (any strong random string)
+Run these commands on the VPS:
 
-Configure domain in Caddyfile
-- Edit server/Caddyfile and replace api.example.com with your domain; optionally update email
+```sh
+cd /opt/citizentest/app
+git pull --ff-only
+bash scripts/deploy-api.sh "$(git rev-parse HEAD)"
+docker compose -f docker-compose.yml -f docker-compose.vps.yml ps
+curl -fsS https://citizentest.zenovtech.com/config
+curl -fsS https://citizentest.zenovtech.com/sync/version
+```
 
-Start stack
-- docker compose up -d --build
-- docker compose logs -f (until you see Caddy certificates issued and API listening)
+The root `.env` is consumed by Docker Compose and injected into the API container. The Node process does not load `server/express/.env`.
 
-Verify
-- curl -k https://api.example.com/health
-- curl -k https://api.example.com/sync/version
+Before restarting after this release, verify the JWT secret meets the enforced minimum:
 
-Images (media)
-- Simple local hosting:
-  - Upload images (categories/subcategories) via SFTP to /opt/exampro/server/media/categories and /opt/exampro/server/media/subcategories
-  - Access at https://api.example.com/media/categories/<file>
-  - In Admin Console, paste the HTTPS URL into the Image URL field when creating/updating.
-- Recommended production: Use S3-compatible storage (Hostinger Object Storage) or Cloudflare R2 and paste the public HTTPS URL.
+```sh
+cd /opt/citizentest/app
+awk -F= '$1=="JWT_SECRET" { print "JWT_SECRET length:", length(substr($0, index($0,"=")+1)) }' .env
+```
 
-App configuration (production build)
-- Set assets/env/vc.env in the app build to:
-  - API_BASE_URL=https://api.example.com
-  - DATABASE_URL= (leave empty to disable Neon-direct from app)
-  - ADMIN_EMAILS=you@example.com (optional admin override)
+If it is shorter than 32 characters, rotate it deliberately (this signs out existing sessions):
 
-Client devices (dev/testing with IP)
-- For emulator/phone builds that point directly to your VPS by IP, set:
-  - API_BASE_URL=http://<YOUR_VPS_IP>:18080
-  - DATABASE_URL= (leave empty)
-- The app uses only HTTP endpoints for content sync and user progress.
-- Admin “Export content” posts a snapshot to the server at `/admin/import-snapshot` (JWT admin), which writes to Neon using the server’s `DATABASE_URL`.
-- Be sure the signed-in account has role `admin` in the server’s `users` table, or use the `SYNC_ADMIN_TOKEN` as a bearer token when calling admin endpoints. Non-admin JWTs will get 403 and nothing will be written.
+```sh
+cd /opt/citizentest/app
+cp -a .env ".env.backup.$(date +%Y%m%d-%H%M%S)"
+NEW_JWT_SECRET="$(openssl rand -hex 48)"
+sed -i "s|^JWT_SECRET=.*$|JWT_SECRET=$NEW_JWT_SECRET|" .env
+unset NEW_JWT_SECRET
+```
 
-CI/CD from GitHub (optional)
-- Add the workflow .github/workflows/deploy-api.yml and set repo secrets:
-  - VPS_HOST, VPS_USER, VPS_KEY (private key), VPS_DIR=/opt/exampro
-- On push to main, the workflow SSHes into VPS and redeploys via docker compose.
+## Deploy web
+
+The GitHub workflow builds with Flutter 3.35.7, records the source commit in `deployment.json`, and uploads a release archive. `scripts/deploy-web.sh` extracts it into `/var/www/citizentest-releases/<commit>`, checks Nginx configuration, then switches `/var/www/citizentest-web` to the release. The previous web release and API image (`citizentest-api:previous`) are retained.
+
+GitHub repository secrets `VPS_HOST`, `VPS_USER`, and `VPS_KEY` select the server. The deployment scripts use the verified paths above. The API script records its successful deployment in `/opt/citizentest/app/DEPLOYED_API_COMMIT` only after the database-backed health check passes.
+
+## Health checks
+
+```sh
+curl -fsS https://citizentest.zenovtech.com/config
+curl -fsS --max-time 30 https://citizentest.zenovtech.com/sync/version
+sudo nginx -t
+docker compose -f /opt/citizentest/app/docker-compose.yml -f /opt/citizentest/app/docker-compose.vps.yml ps
+curl -fsS https://citizentest.zenovtech.com/deployment.json
+```

@@ -1,9 +1,6 @@
 import express from 'express';
-import dotenv from 'dotenv';
-import { fileURLToPath } from 'url';
 import pkg from 'pg';
 import jwt from 'jsonwebtoken';
-import Stripe from 'stripe';
 import nodemailer from 'nodemailer';
 import bcrypt from 'bcryptjs';
 import multer from 'multer';
@@ -11,26 +8,14 @@ import admin from 'firebase-admin';
 import fs from 'fs';
 import path from 'path';
 
-// Load .env next to this file regardless of PM2/working directory
-try {
-  // Resolve .env relative to this file so PM2/working directory doesn't matter
-  const __dirname = (await import('path')).default.dirname(fileURLToPath(import.meta.url));
-  const join = (await import('path')).default.join;
-  dotenv.config({ path: join(__dirname, '.env') });
-} catch (_) {
-  dotenv.config();
-}
 const { Pool } = pkg;
 
 const {
   DATABASE_URL,
   SYNC_ADMIN_TOKEN,
   PORT = 8000,
-  JWT_SECRET = 'change-me',
+  JWT_SECRET = '',
   ADMIN_EMAILS = '',
-  STRIPE_SECRET_KEY = '',
-  STRIPE_SUCCESS_URL = 'https://example.com/success',
-  STRIPE_CANCEL_URL = 'https://example.com/cancel',
   SMTP_HOST = '',
   SMTP_PORT = '',
   SMTP_USER = '',
@@ -43,8 +28,23 @@ const {
 } = process.env;
 const ADMIN_SET = new Set(String(ADMIN_EMAILS).split(',').map(s => s.trim().toLowerCase()).filter(Boolean));
 if (!DATABASE_URL) { throw new Error('DATABASE_URL not set'); }
-const pool = new Pool({ connectionString: DATABASE_URL, ssl: DATABASE_URL.includes('sslmode=require') ? { rejectUnauthorized: false } : undefined });
-const stripe = STRIPE_SECRET_KEY ? new Stripe(STRIPE_SECRET_KEY, { apiVersion: '2024-06-20' }) : null;
+if (String(JWT_SECRET).length < 32) { throw new Error('JWT_SECRET must contain at least 32 characters'); }
+const databaseUrl = new URL(DATABASE_URL);
+if (process.env.DB_SOCKET_PATH) {
+  databaseUrl.searchParams.set('host', process.env.DB_SOCKET_PATH);
+  databaseUrl.searchParams.delete('sslmode');
+}
+const pool = new Pool({
+  connectionString: databaseUrl.toString(),
+  ssl: !process.env.DB_SOCKET_PATH && DATABASE_URL.includes('sslmode=require')
+    ? { rejectUnauthorized: false } : undefined,
+  connectionTimeoutMillis: 5000,
+  query_timeout: 15000,
+  statement_timeout: 15000,
+});
+pool.on('error', (error) => {
+  console.error('Idle database connection failed:', error.code || 'db_error');
+});
 let mailer = null;
 if (SMTP_HOST && SMTP_USER && SMTP_PASS) {
   try {
@@ -100,9 +100,9 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '25mb' }));
 
 const isDbConnectivityError = (e) =>
-  ['ECONNREFUSED', 'ETIMEDOUT', 'ECONNRESET', 'ENETUNREACH', 'EHOSTUNREACH'].includes(
+  ['ECONNREFUSED', 'ETIMEDOUT', 'ECONNRESET', 'ENETUNREACH', 'EHOSTUNREACH', '57P01'].includes(
     String(e?.code || ''),
-  );
+  ) || /connection timeout|timeout exceeded when trying to connect/i.test(String(e?.message || ''));
 
 const sendApiError = (res, e, context = 'request') => {
   console.error(`${context} failed:`, e?.message || e);
@@ -616,8 +616,9 @@ const isWithinReminderWindow = (scheduledHour, scheduledMinute, localClock) => {
 const runReminderSchedulerTick = async () => {
   if (!reminderSchedulerEnabled || reminderSchedulerRunning) return;
   reminderSchedulerRunning = true;
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     await ensureReminderPreferencesTable(client);
     await ensurePushTokenTable(client);
     const prefs = await client.query(
@@ -669,7 +670,7 @@ const runReminderSchedulerTick = async () => {
     console.error('[fcm] scheduler tick failed:', e?.message || e);
   } finally {
     reminderSchedulerRunning = false;
-    client.release();
+    client?.release();
   }
 };
 
@@ -709,7 +710,9 @@ app.get('/sync/snapshot', async (req, res) => {
             'ORDER BY COALESCE(c."order", 0), e.category_id, COALESCE(e.sort_order, e.id), e.id',
           )
         : await client.query(`SELECT * FROM ${t}`);
-      data[t] = rows.rows;
+      data[t] = ['categories', 'subcategories', 'questions'].includes(t)
+        ? rows.rows.map((row) => ({ ...row, locked: false }))
+        : rows.rows;
     }
     return res.json(data);
   } catch (e) {
@@ -720,8 +723,9 @@ app.get('/sync/snapshot', async (req, res) => {
 });
 
 // Progress endpoints
-app.post('/sync/user-progress', async (req, res) => {
-  const { email, data } = req.body || {};
+app.post('/sync/user-progress', auth, async (req, res) => {
+  const { data } = req.body || {};
+  const email = String(req.user?.email || '').trim().toLowerCase();
   if (!email || !data) return res.status(400).json({ error: 'invalid_input' });
   const client = await pool.connect();
   try {
@@ -762,8 +766,8 @@ app.post('/sync/user-progress', async (req, res) => {
   } finally { client.release(); }
 });
 
-app.get('/sync/user-progress', async (req, res) => {
-  const email = req.query.email;
+app.get('/sync/user-progress', auth, async (req, res) => {
+  const email = String(req.user?.email || '').trim().toLowerCase();
   if (!email) return res.status(400).json({ error: 'invalid_input' });
   const client = await pool.connect();
   try {
@@ -784,7 +788,7 @@ app.get('/catalog/categories', async (req, res) => {
   let client;
   try {
     client = await pool.connect();
-    const r = await client.query('SELECT id, name, "order", pass_percent, image_url, locked FROM categories ORDER BY "order", name');
+    const r = await client.query('SELECT id, name, "order", pass_percent, image_url, FALSE AS locked FROM categories ORDER BY "order", name');
     return res.json(r.rows);
   } catch (e) {
     return sendApiError(res, e, 'catalog/categories');
@@ -798,7 +802,7 @@ app.get('/catalog/subcategories', async (req, res) => {
   let client;
   try {
     client = await pool.connect();
-    const sql = 'SELECT id, category_id, name, "order", image_url, locked FROM subcategories' + (category_id ? ' WHERE category_id = $1' : '') + ' ORDER BY "order", name';
+    const sql = 'SELECT id, category_id, name, "order", image_url, FALSE AS locked FROM subcategories' + (category_id ? ' WHERE category_id = $1' : '') + ' ORDER BY "order", name';
     const params = category_id ? [category_id] : [];
     const r = await client.query(sql, params);
     return res.json(r.rows);
@@ -845,7 +849,7 @@ app.get('/catalog/exam/:id/questions', async (req, res) => {
     const joins = await client.query('SELECT question_id, "order", points FROM exam_questions WHERE exam_id = $1 ORDER BY "order"', [id]);
     if (joins.rowCount === 0) return res.json({ order: [], questions: [], choices: [] });
     const qids = [...new Set(joins.rows.map(r => r.question_id))];
-    const qs = await client.query('SELECT id, body, explanation, multiple, locked FROM questions WHERE id = ANY($1::int[])', [qids]);
+    const qs = await client.query('SELECT id, body, explanation, multiple, FALSE AS locked FROM questions WHERE id = ANY($1::int[])', [qids]);
     const cs = await client.query('SELECT id, question_id, label, is_correct, "order" FROM choices WHERE question_id = ANY($1::int[]) ORDER BY question_id, "order"', [qids]);
     return res.json({ order: joins.rows, questions: qs.rows, choices: cs.rows });
   } catch (e) {
@@ -992,73 +996,18 @@ app.post('/admin/upload/image', auth, (req, res) => {
   }
 });
 
-// Public config (allows toggling upgrade prompts globally)
+// Public, non-secret client configuration.
 app.get('/config', async (req, res) => {
-  const upgradeDisabled = (process.env.UPGRADE_DISABLED || '0') === '1';
-  res.json({ upgrade_disabled: upgradeDisabled });
+  res.json({
+    upgrade_disabled: true,
+    latest_version: process.env.LATEST_VERSION || null,
+    min_version: process.env.MIN_VERSION || null,
+    force_update: (process.env.FORCE_UPDATE || '0') === '1',
+    android_store_url: process.env.ANDROID_STORE_URL || null,
+    ios_store_url: process.env.IOS_STORE_URL || null,
+  });
 });
 
-// Simple success/cancel landing pages for Stripe (used only for redirect detection in app)
-app.get('/success', (req, res) => {
-  res.set('Content-Type', 'text/html');
-  res.send('<html><body><h2>Payment success</h2><p>You can close this page.</p></body></html>');
-});
-app.get('/cancel', (req, res) => {
-  res.set('Content-Type', 'text/html');
-  res.send('<html><body><h2>Payment canceled</h2><p>You can close this page.</p></body></html>');
-});
-
-// Store a payment record in Postgres (used by app after checkout success)
-app.post('/payments/record', auth, async (req, res) => {
-  const { amount_minor = 0, currency = 'GBP', session_id = '', payment_intent_id = '' } = req.body || {};
-  const email = (req.user && req.user.email) || '';
-  if (!email || !amount_minor || amount_minor <= 0) return res.status(400).json({ error: 'invalid_input' });
-  const client = await pool.connect();
-  try {
-    await client.query("CREATE TABLE IF NOT EXISTS payments (id BIGSERIAL PRIMARY KEY, user_email TEXT NOT NULL, amount_minor INT NOT NULL, currency TEXT NOT NULL, stripe_session_id TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'paid', refunded BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT now())");
-    const stripeId = payment_intent_id || session_id || '';
-    await client.query('INSERT INTO payments(user_email, amount_minor, currency, stripe_session_id, status) VALUES($1,$2,$3,$4,$5)', [email, amount_minor, String(currency).toUpperCase(), stripeId, 'paid']);
-    return res.json({ ok: true });
-  } catch (e) {
-    console.error('payments/record error', e);
-    return res.status(500).json({ error: 'failed' });
-  } finally { client.release(); }
-});
-
-// Admin: list payments
-app.get('/admin/payments', adminGuard, async (req, res) => {
-  const limit = Math.max(1, Math.min(200, Number(req.query.limit) || 50));
-  const offset = Math.max(0, Number(req.query.offset) || 0);
-  const client = await pool.connect();
-  try {
-    await client.query("CREATE TABLE IF NOT EXISTS payments (id BIGSERIAL PRIMARY KEY, user_email TEXT NOT NULL, amount_minor INT NOT NULL, currency TEXT NOT NULL, stripe_session_id TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'paid', refunded BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT now())");
-    const rows = await client.query('SELECT id, user_email, amount_minor, currency, stripe_session_id, status, refunded, created_at FROM payments ORDER BY created_at DESC LIMIT $1 OFFSET $2', [limit, offset]);
-    return res.json(rows.rows);
-  } finally { client.release(); }
-});
-
-// Admin: refund a payment via Stripe (full amount)
-app.post('/admin/refund', adminGuard, async (req, res) => {
-  if (!stripe) return res.status(503).json({ error: 'stripe_not_configured' });
-  const { id } = req.body || {};
-  if (!id) return res.status(400).json({ error: 'invalid_input' });
-  const client = await pool.connect();
-  try {
-    await client.query("CREATE TABLE IF NOT EXISTS payments (id BIGSERIAL PRIMARY KEY, user_email TEXT NOT NULL, amount_minor INT NOT NULL, currency TEXT NOT NULL, stripe_session_id TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'paid', refunded BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT now())");
-    const r = await client.query('SELECT amount_minor, stripe_session_id, refunded FROM payments WHERE id = $1', [id]);
-    if (r.rowCount === 0) return res.status(404).json({ error: 'not_found' });
-    const row = r.rows[0];
-    if (row.refunded) return res.json({ ok: true });
-    const pi = row.stripe_session_id; // stores PaymentIntent id for PaymentSheet
-    if (!pi) return res.status(400).json({ error: 'missing_payment_intent' });
-    await stripe.refunds.create({ payment_intent: pi, amount: row.amount_minor });
-    await client.query("UPDATE payments SET refunded = TRUE, status = 'refunded' WHERE id = $1", [id]);
-    return res.json({ ok: true });
-  } catch (e) {
-    console.error('admin/refund error', e);
-    return res.status(500).json({ error: 'failed' });
-  } finally { client.release(); }
-});
 
 // Admin: send email via SMTP (Hostinger). Authorization: Bearer <SYNC_ADMIN_TOKEN> or admin JWT
 app.post('/admin/send-email', adminGuard, async (req, res) => {
@@ -1080,51 +1029,6 @@ app.post('/admin/send-email', adminGuard, async (req, res) => {
   }
 });
 
-// Payments: create Stripe Checkout Session with server-side secret
-app.post('/payments/checkout', auth, async (req, res) => {
-  if (!stripe) return res.status(503).json({ error: 'stripe_not_configured' });
-  try {
-    const { currency = 'GBP', amount_minor = 0, product_name = 'Pro Upgrade' } = req.body || {};
-    const amount = Number(amount_minor) || 0;
-    if (amount <= 0) return res.status(400).json({ error: 'invalid_amount' });
-    const session = await stripe.checkout.sessions.create({
-      mode: 'payment',
-      line_items: [{
-        price_data: {
-          currency: String(currency).toLowerCase(),
-          unit_amount: amount,
-          product_data: { name: product_name },
-        },
-        quantity: 1,
-      }],
-      success_url: `${STRIPE_SUCCESS_URL}?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${STRIPE_CANCEL_URL}`,
-    });
-    return res.json({ url: session.url, id: session.id });
-  } catch (e) {
-    console.error('stripe checkout error', e);
-    return res.status(500).json({ error: 'failed' });
-  }
-});
-
-// Payments: create PaymentIntent for PaymentSheet (native in-app)
-app.post('/payments/intent', auth, async (req, res) => {
-  if (!stripe) return res.status(503).json({ error: 'stripe_not_configured' });
-  try {
-    const { currency = 'GBP', amount_minor = 0 } = req.body || {};
-    const amount = Number(amount_minor) || 0;
-    if (amount <= 0) return res.status(400).json({ error: 'invalid_amount' });
-    const intent = await stripe.paymentIntents.create({
-      amount,
-      currency: String(currency).toLowerCase(),
-      automatic_payment_methods: { enabled: true },
-    });
-    return res.json({ client_secret: intent.client_secret });
-  } catch (e) {
-    console.error('stripe intent error', e);
-    return res.status(500).json({ error: 'failed' });
-  }
-});
 
 // Admin CRUD for content (create/update/delete)
 app.post('/admin/categories', adminGuard, async (req, res) => {
@@ -1461,6 +1365,12 @@ app.put('/admin/users/:id/role', adminGuard, async (req, res) => {
     if (updated.rowCount === 0) return res.status(404).json({ error: 'not_found' });
     return res.json(updated.rows[0]);
   } finally { client.release(); }
+});
+
+// Express 5 forwards rejected async handlers here, including connection failures.
+app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  return sendApiError(res, error, req.path);
 });
 
 // Bind explicitly on IPv4 so clients that use IPv4 addresses can connect even if the OS reports '::'

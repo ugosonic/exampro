@@ -6,6 +6,7 @@ import 'package:citizentest/features/auth/application/auth_session.dart';
 import 'package:citizentest/features/exam/presentation/pdf_viewer_screen.dart';
 import 'package:citizentest/core/config/env_loader.dart';
 import 'package:citizentest/core/text/text_sanitizer.dart';
+import 'package:citizentest/core/ads/ad_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -60,43 +61,15 @@ class ExamDetailScreen extends ConsumerWidget {
             if (ex == null) {
               return const Center(child: CircularProgressIndicator());
             }
-            // Gate if locked and user is not pro
             return FutureBuilder(
               future: () async {
-                final cat = await (db.select(
-                  db.categories,
-                )..where((c) => c.id.equals(ex.categoryId))).getSingleOrNull();
-                Subcategory? sub;
-                if (ex.subcategoryId != null) {
-                  sub =
-                      await (db.select(db.subcategories)
-                            ..where((s) => s.id.equals(ex.subcategoryId!)))
-                          .getSingleOrNull();
-                }
-                final user = ref.read(currentUserProvider);
-                bool isPro = false;
-                if (user != null) {
-                  final row =
-                      await (db.select(db.users)
-                            ..where((u) => u.email.equals(user.email)))
-                          .getSingleOrNull();
-                  isPro = row?.isPro ?? false;
-                }
-                final locked =
-                    ((cat?.locked ?? false) || (sub?.locked ?? false));
                 // Read-only flag stored in app_settings as exam_readonly_<id>
                 final key = 'exam_readonly_$id';
                 final ro = await (db.select(
                   db.appSettings,
                 )..where((s) => s.key.equals(key))).getSingleOrNull();
                 final readOnly = (ro?.value == '1');
-                return (
-                  cat: cat,
-                  sub: sub,
-                  isPro: isPro,
-                  locked: locked,
-                  readOnly: readOnly,
-                );
+                return (readOnly: readOnly);
               }(),
               builder: (context, gateSnap) {
                 final g = gateSnap.data;
@@ -270,15 +243,7 @@ class ExamDetailScreen extends ConsumerWidget {
                                   const SizedBox(height: 8),
                                 ] else
                                   const Spacer(),
-                                if (g.locked && !g.isPro)
-                                  SizedBox(
-                                    width: double.infinity,
-                                    child: FilledButton(
-                                      onPressed: () => context.go('/upgrade'),
-                                      child: const Text('Upgrade to Pro'),
-                                    ),
-                                  )
-                                else if (ex.pdfUrl.isNotEmpty &&
+                                if (ex.pdfUrl.isNotEmpty &&
                                     (ex.questionCount == 0 ||
                                         g.readOnly == true)) ...[
                                   // PDF-only exam: show only PDF button above; hide actions
@@ -289,9 +254,18 @@ class ExamDetailScreen extends ConsumerWidget {
                                         children: [
                                           Expanded(
                                             child: FilledButton.tonal(
-                                              onPressed: () => context.go(
-                                                '/player/$examId?mode=practice',
-                                              ),
+                                              onPressed: () async {
+                                                await ref
+                                                    .read(adServiceProvider)
+                                                    .showInterstitial(
+                                                      AdPlacement.beforeTest,
+                                                    );
+                                                if (context.mounted) {
+                                                  context.go(
+                                                    '/player/$examId?mode=practice',
+                                                  );
+                                                }
+                                              },
                                               child: const Text(
                                                 'Practice (untimed)',
                                               ),
@@ -353,15 +327,39 @@ class ExamDetailScreen extends ConsumerWidget {
                                                       );
                                                   if (!context.mounted) return;
                                                   if (choice == 'resume') {
+                                                    await ref
+                                                        .read(adServiceProvider)
+                                                        .showInterstitial(
+                                                          AdPlacement
+                                                              .beforeTest,
+                                                        );
+                                                    if (!context.mounted) {
+                                                      return;
+                                                    }
                                                     context.go(
                                                       '/player/$examId?aid=${existing.id}&mode=assignment',
                                                     );
                                                   } else if (choice == 'new') {
+                                                    await ref
+                                                        .read(adServiceProvider)
+                                                        .showInterstitial(
+                                                          AdPlacement
+                                                              .beforeTest,
+                                                        );
+                                                    if (!context.mounted) {
+                                                      return;
+                                                    }
                                                     context.go(
                                                       '/player/$examId?mode=assignment',
                                                     );
                                                   }
                                                 } else {
+                                                  if (!context.mounted) return;
+                                                  await ref
+                                                      .read(adServiceProvider)
+                                                      .showInterstitial(
+                                                        AdPlacement.beforeTest,
+                                                      );
                                                   if (!context.mounted) return;
                                                   context.go(
                                                     '/player/$examId?mode=assignment',

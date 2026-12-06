@@ -9,4 +9,6 @@ class AppRouterNotifier extends ChangeNotifier {
   final Ref ref;
 }
 
-final routerNotifierProvider = Provider<AppRouterNotifier>((ref) => AppRouterNotifier(ref));
+final routerNotifierProvider = Provider<AppRouterNotifier>(
+  (ref) => AppRouterNotifier(ref),
+);

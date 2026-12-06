@@ -1,11 +1,11 @@
 {
-    "name": "exampro",
-    "short_name": "exampro",
+    "name": "Life in the Uk (Free)",
+    "short_name": "Life in the Uk (Free)",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Free practice tests for the Life in the UK Test.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

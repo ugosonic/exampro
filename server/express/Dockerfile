@@ -1,4 +1,4 @@
-FROM node:20-alpine
+FROM node:22-alpine
 WORKDIR /app
 
 # Install dependencies. Prefer "npm ci" when a lockfile is present, otherwise fall back to install.

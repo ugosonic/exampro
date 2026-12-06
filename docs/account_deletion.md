@@ -1,12 +1,12 @@
-# ZenovTech - Citizen Test Account Deletion
+# ZenovTech - Life in the Uk (Free) Account Deletion
 
-This page applies to **Citizen Test** (also referenced as **Citizenship Test**) by **ZenovTech**.
+This page applies to **Life in the Uk (Free)** by **ZenovTech**.
 
 ## How to request account deletion
 
 Send an email to **info@zenovtech.com** with the subject:
 
-`Account Deletion Request - Citizen Test`
+`Account Deletion Request - Life in the Uk (Free)`
 
 Please include:
 - The email address used to sign in.
@@ -25,7 +25,7 @@ When we verify your request, we delete:
 We may retain:
 - Minimal security logs needed to protect the service and prevent abuse.
 - Records required by law or to resolve disputes.
-- Google Play purchase records are stored by Google, not by ZenovTech.
+- Advertising and consent data controlled by Google is handled under Google's retention and deletion policies.
 
 ## Retention period
 
@@ -36,4 +36,3 @@ Any retained security or legal logs are kept for up to **90 days** unless a long
 
 At this time, we do **not** support deleting specific data while keeping an active account.
 If this changes, we will update this page.
-

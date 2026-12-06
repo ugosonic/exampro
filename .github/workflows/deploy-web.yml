@@ -4,93 +4,65 @@ on:
   push:
     branches: [main]
     paths:
-      - "lib/**"
-      - "assets/**"
-      - "web/**"
-      - "pubspec.yaml"
-      - "pubspec.lock"
-      - ".github/workflows/deploy-web.yml"
+      - 'lib/**'
+      - 'assets/**'
+      - 'web/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'scripts/deploy-web.sh'
+      - '.github/workflows/deploy-web.yml'
   workflow_dispatch:
 
 concurrency:
   group: deploy-web-production
-  cancel-in-progress: true
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.35.7'
           channel: stable
           cache: true
-
-      - name: Flutter pub get
-        run: flutter pub get
-
-      - name: Build web (production)
-        run: flutter build web --release --dart-define=ENVIRONMENT=production --no-wasm-dry-run
-
+      - run: flutter pub get
+      - name: Analyze
+        run: flutter analyze --no-pub
+      - name: Test
+        run: flutter test --no-pub test/unit test/widget test/widget_test.dart
+      - name: Build web
+        run: >-
+          flutter build web --release --no-pub --no-wasm-dry-run
+          --dart-define=ENVIRONMENT=production
+          --dart-define=API_BASE_URL=https://citizentest.zenovtech.com
       - name: Package web build
-        run: tar -czf web.tar.gz -C build/web .
-
-      - name: Check SSH reachability
         env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_PORT: ${{ secrets.VPS_PORT || 22 }}
+          DEPLOY_COMMIT: ${{ github.sha }}
         run: |
-          python - <<'PY'
-          import os, socket, sys
-          host = os.environ.get("VPS_HOST", "").strip()
-          port = int(os.environ.get("VPS_PORT", "22"))
-          if not host:
-              print("VPS_HOST secret is empty")
-              sys.exit(1)
-          s = socket.socket()
-          s.settimeout(10)
-          try:
-              s.connect((host, port))
-              print(f"SSH reachable on {host}:{port}")
-          except Exception as e:
-              print(f"SSH not reachable on {host}:{port} -> {e}")
-              sys.exit(1)
-          finally:
-              s.close()
-          PY
-
-      - name: Upload web package to VPS
+          python3 -c 'import json,os; json.dump({"commit":os.environ["DEPLOY_COMMIT"]},open("build/web/deployment.json","w"))'
+          tar -czf web.tar.gz -C build/web .
+      - name: Upload release
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.VPS_HOST }}
-          port: ${{ secrets.VPS_PORT || 22 }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_KEY }}
-          timeout: 120s
-          command_timeout: 20m
-          debug: true
-          source: "web.tar.gz"
-          target: "/tmp"
-
-      - name: Deploy package on VPS
+          timeout: 60s
+          command_timeout: 10m
+          source: 'web.tar.gz,scripts/deploy-web.sh'
+          target: '/tmp/citizentest-web/${{ github.sha }}'
+      - name: Activate release
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.VPS_HOST }}
-          port: ${{ secrets.VPS_PORT || 22 }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_KEY }}
-          timeout: 120s
-          command_timeout: 30m
+          timeout: 60s
+          command_timeout: 5m
           script: |
-            set -e
-            WEB_ROOT="${{ secrets.VPS_WEB_ROOT }}"
-            if [ -z "$WEB_ROOT" ]; then WEB_ROOT="/var/www/citizentest-web"; fi
-            sudo mkdir -p "$WEB_ROOT"
-            sudo find "$WEB_ROOT" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
-            sudo tar -xzf /tmp/web.tar.gz -C "$WEB_ROOT"
-            sudo chown -R www-data:www-data "$WEB_ROOT"
-            sudo chmod -R a+rX "$WEB_ROOT"
-            sudo systemctl reload nginx
+            bash /tmp/citizentest-web/${{ github.sha }}/scripts/deploy-web.sh /tmp/citizentest-web/${{ github.sha }}/web.tar.gz '${{ github.sha }}'
