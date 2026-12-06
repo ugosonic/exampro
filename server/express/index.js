@@ -4,7 +4,8 @@ import jwt from 'jsonwebtoken';
 import nodemailer from 'nodemailer';
 import bcrypt from 'bcryptjs';
 import multer from 'multer';
-import admin from 'firebase-admin';
+import { cert, getApp, getApps, initializeApp } from 'firebase-admin/app';
+import { getMessaging } from 'firebase-admin/messaging';
 import fs from 'fs';
 import path from 'path';
 
@@ -117,17 +118,17 @@ let fcmMessaging = null;
 try {
   let credential = null;
   if (FCM_SERVICE_ACCOUNT_JSON) {
-    credential = admin.credential.cert(JSON.parse(FCM_SERVICE_ACCOUNT_JSON));
+    credential = cert(JSON.parse(FCM_SERVICE_ACCOUNT_JSON));
   } else if (FCM_SERVICE_ACCOUNT_FILE) {
     const serviceAccountRaw = fs.readFileSync(FCM_SERVICE_ACCOUNT_FILE, 'utf8');
-    credential = admin.credential.cert(JSON.parse(serviceAccountRaw));
+    credential = cert(JSON.parse(serviceAccountRaw));
   }
   if (credential) {
     const firebaseApp =
-      admin.apps.length > 0
-        ? admin.app()
-        : admin.initializeApp({ credential });
-    fcmMessaging = firebaseApp.messaging();
+      getApps().length > 0
+        ? getApp()
+        : initializeApp({ credential });
+    fcmMessaging = getMessaging(firebaseApp);
     console.log('[fcm] initialized');
   } else {
     console.log('[fcm] disabled (no service account configured)');

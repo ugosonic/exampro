@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { generateKeyPairSync } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import net from 'node:net';
@@ -24,6 +25,13 @@ test('database timeouts do not crash the API or its reminder scheduler', { timeo
   const port = portProbe.address().port;
   await new Promise((resolve) => portProbe.close(resolve));
   const uploads = await mkdtemp(path.join(os.tmpdir(), 'citizentest-test-'));
+  // Initialize Firebase with a generated test credential; no messages are sent.
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const firebaseCredential = JSON.stringify({
+    project_id: 'citizentest-test',
+    client_email: 'test@citizentest-test.iam.gserviceaccount.com',
+    private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }),
+  });
   const child = spawn(process.execPath, [fileURLToPath(new URL('../index.js', import.meta.url))], {
     env: {
       ...process.env,
@@ -32,7 +40,7 @@ test('database timeouts do not crash the API or its reminder scheduler', { timeo
       DB_SOCKET_PATH: '',
       JWT_SECRET: 'test-only-secret-with-at-least-32-characters',
       FCM_SERVICE_ACCOUNT_FILE: '',
-      FCM_SERVICE_ACCOUNT_JSON: '',
+      FCM_SERVICE_ACCOUNT_JSON: firebaseCredential,
       REMINDER_SCHEDULER_ENABLED: '1',
       REMINDER_SCHEDULER_POLL_MS: '15000',
       UPLOAD_DIR: uploads,
@@ -53,6 +61,7 @@ test('database timeouts do not crash the API or its reminder scheduler', { timeo
     await delay(100);
   }
   assert.match(logs, /API listening/);
+  assert.match(logs, /\[fcm\] initialized/);
   const base = `http://127.0.0.1:${port}`;
   const version = await fetch(`${base}/sync/version`, { signal: AbortSignal.timeout(10000) });
   assert.equal(version.status, 503);
