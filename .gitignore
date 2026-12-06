@@ -78,3 +78,12 @@ id_ed25519
 # Local deployment artifacts
 *.tar.gz
 DEPLOYED_API_COMMIT
+
+# Cached source pages and pre-import content backups (kept locally).
+content-imports/**/raw/
+content-imports/**/test-1.html
+content-imports/**/existing-content.json
+content-imports/**/source-questions.json
+content-imports/**/prepared-questions.json
+content-imports/**/review-questions.json
+content-imports/**/editorial-overrides.json

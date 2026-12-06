@@ -1,0 +1,572 @@
+{
+  "mode": "applied",
+  "dataset_sha256": "8763b8861cf4a4c6ad6693ae3d41319392d2a8b8f0442df574c42a2923aca7e0",
+  "source": "https://lifeintheuktestweb.co.uk",
+  "source_quizzes": 90,
+  "source_question_occurrences": 2160,
+  "source_unique_questions": 1518,
+  "new_questions": 1504,
+  "reused_existing_questions": 5,
+  "new_exams": 90,
+  "new_subcategories": 6,
+  "new_exam_question_links": 2160,
+  "existing_content_preserved": true,
+  "total_questions": 3869,
+  "total_exams": 165,
+  "exams": [
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-3-1/",
+      "exam_id": 95,
+      "title": "Chapter 3 Practice Test 1",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-3-2/",
+      "exam_id": 96,
+      "title": "Chapter 3 Practice Test 2",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-3-3/",
+      "exam_id": 97,
+      "title": "Chapter 3 Practice Test 3",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-3-4/",
+      "exam_id": 98,
+      "title": "Chapter 3 Practice Test 4",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-3-5/",
+      "exam_id": 99,
+      "title": "Chapter 3 Practice Test 5",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-3-6/",
+      "exam_id": 100,
+      "title": "Chapter 3 Practice Test 6",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-3-7/",
+      "exam_id": 101,
+      "title": "Chapter 3 Practice Test 7",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-3-8/",
+      "exam_id": 102,
+      "title": "Chapter 3 Practice Test 8",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-3-9/",
+      "exam_id": 103,
+      "title": "Chapter 3 Practice Test 9",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-3-10/",
+      "exam_id": 104,
+      "title": "Chapter 3 Practice Test 10",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-4-1/",
+      "exam_id": 105,
+      "title": "Chapter 4 Practice Test 1",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-4-2/",
+      "exam_id": 106,
+      "title": "Chapter 4 Practice Test 2",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-4-3/",
+      "exam_id": 107,
+      "title": "Chapter 4 Practice Test 3",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-4-4/",
+      "exam_id": 108,
+      "title": "Chapter 4 Practice Test 4",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-4-5/",
+      "exam_id": 109,
+      "title": "Chapter 4 Practice Test 5",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-4-6/",
+      "exam_id": 110,
+      "title": "Chapter 4 Practice Test 6",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-4-7/",
+      "exam_id": 111,
+      "title": "Chapter 4 Practice Test 7",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-4-8/",
+      "exam_id": 112,
+      "title": "Chapter 4 Practice Test 8",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-4-9/",
+      "exam_id": 113,
+      "title": "Chapter 4 Practice Test 9",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-4-10/",
+      "exam_id": 114,
+      "title": "Chapter 4 Practice Test 10",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-4-11/",
+      "exam_id": 115,
+      "title": "Chapter 4 Practice Test 11",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-4-12/",
+      "exam_id": 116,
+      "title": "Chapter 4 Practice Test 12",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-5-1/",
+      "exam_id": 117,
+      "title": "Chapter 5 Practice Test 1",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-5-2/",
+      "exam_id": 118,
+      "title": "Chapter 5 Practice Test 2",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-5-3/",
+      "exam_id": 119,
+      "title": "Chapter 5 Practice Test 3",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-5-4/",
+      "exam_id": 120,
+      "title": "Chapter 5 Practice Test 4",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-5-5/",
+      "exam_id": 121,
+      "title": "Chapter 5 Practice Test 5",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-5-6/",
+      "exam_id": 122,
+      "title": "Chapter 5 Practice Test 6",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-5-7/",
+      "exam_id": 123,
+      "title": "Chapter 5 Practice Test 7",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-5-8/",
+      "exam_id": 124,
+      "title": "Chapter 5 Practice Test 8",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-5-9/",
+      "exam_id": 125,
+      "title": "Chapter 5 Practice Test 9",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-5-10/",
+      "exam_id": 126,
+      "title": "Chapter 5 Practice Test 10",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-1-2/",
+      "exam_id": 127,
+      "title": "Chapters 1\u20132 Practice Test",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/british-citizenship-test-1/",
+      "exam_id": 128,
+      "title": "UK Mock Exam 1",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/british-citizenship-test-2/",
+      "exam_id": 129,
+      "title": "UK Mock Exam 2",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/british-citizenship-test-3/",
+      "exam_id": 130,
+      "title": "UK Mock Exam 3",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/british-citizenship-test-4/",
+      "exam_id": 131,
+      "title": "UK Mock Exam 4",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/british-citizenship-test-5/",
+      "exam_id": 132,
+      "title": "UK Mock Exam 5",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/british-citizenship-test-6/",
+      "exam_id": 133,
+      "title": "UK Mock Exam 6",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/british-citizenship-test-7/",
+      "exam_id": 134,
+      "title": "UK Mock Exam 7",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/british-citizenship-test-8/",
+      "exam_id": 135,
+      "title": "UK Mock Exam 8",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/british-citizenship-test-9/",
+      "exam_id": 136,
+      "title": "UK Mock Exam 9",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/british-naturalization-test-10/",
+      "exam_id": 137,
+      "title": "UK Mock Exam 10",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/audio-british-citizenship-test-11/",
+      "exam_id": 138,
+      "title": "UK Mock Exam 11",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/british-citizenship-test-practice-questions-12/",
+      "exam_id": 139,
+      "title": "UK Mock Exam 12",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/british-citizenship-test-13/",
+      "exam_id": 140,
+      "title": "UK Mock Exam 13",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/british-citizenship-test-14/",
+      "exam_id": 141,
+      "title": "UK Mock Exam 14",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/british-citizenship-test-15/",
+      "exam_id": 142,
+      "title": "UK Mock Exam 15",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/life-in-the-uk-exam-16/",
+      "exam_id": 143,
+      "title": "UK Mock Exam 16",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/exam-17/",
+      "exam_id": 144,
+      "title": "UK Mock Exam 17",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-1/",
+      "exam_id": 145,
+      "title": "UK Practice Test 1",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-2/",
+      "exam_id": 146,
+      "title": "UK Practice Test 2",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-3/",
+      "exam_id": 147,
+      "title": "UK Practice Test 3",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-4/",
+      "exam_id": 148,
+      "title": "UK Practice Test 4",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-5/",
+      "exam_id": 149,
+      "title": "UK Practice Test 5",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-6/",
+      "exam_id": 150,
+      "title": "UK Practice Test 6",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-7/",
+      "exam_id": 151,
+      "title": "UK Practice Test 7",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-8/",
+      "exam_id": 152,
+      "title": "UK Practice Test 8",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-9/",
+      "exam_id": 153,
+      "title": "UK Practice Test 9",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-10/",
+      "exam_id": 154,
+      "title": "UK Practice Test 10",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-11/",
+      "exam_id": 155,
+      "title": "UK Practice Test 11",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-12/",
+      "exam_id": 156,
+      "title": "UK Practice Test 12",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-13/",
+      "exam_id": 157,
+      "title": "UK Practice Test 13",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-14/",
+      "exam_id": 158,
+      "title": "UK Practice Test 14",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-15/",
+      "exam_id": 159,
+      "title": "UK Practice Test 15",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-16/",
+      "exam_id": 160,
+      "title": "UK Practice Test 16",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-17/",
+      "exam_id": 161,
+      "title": "UK Practice Test 17",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-18/",
+      "exam_id": 162,
+      "title": "UK Practice Test 18",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-19/",
+      "exam_id": 163,
+      "title": "UK Practice Test 19",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-20/",
+      "exam_id": 164,
+      "title": "UK Practice Test 20",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-21/",
+      "exam_id": 165,
+      "title": "UK Practice Test 21",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-22/",
+      "exam_id": 166,
+      "title": "UK Practice Test 22",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-23/",
+      "exam_id": 167,
+      "title": "UK Practice Test 23",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-24/",
+      "exam_id": 168,
+      "title": "UK Practice Test 24",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-25/",
+      "exam_id": 169,
+      "title": "UK Practice Test 25",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-26/",
+      "exam_id": 170,
+      "title": "UK Practice Test 26",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-27/",
+      "exam_id": 171,
+      "title": "UK Practice Test 27",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-28/",
+      "exam_id": 172,
+      "title": "UK Practice Test 28",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-29/",
+      "exam_id": 173,
+      "title": "UK Practice Test 29",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-30/",
+      "exam_id": 174,
+      "title": "UK Practice Test 30",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-31/",
+      "exam_id": 175,
+      "title": "UK Practice Test 31",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-32/",
+      "exam_id": 176,
+      "title": "UK Practice Test 32",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-33/",
+      "exam_id": 177,
+      "title": "UK Practice Test 33",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-34/",
+      "exam_id": 178,
+      "title": "UK Practice Test 34",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-35/",
+      "exam_id": 179,
+      "title": "UK Practice Test 35",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-36/",
+      "exam_id": 180,
+      "title": "UK Practice Test 36",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-37/",
+      "exam_id": 181,
+      "title": "UK Practice Test 37",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-38/",
+      "exam_id": 182,
+      "title": "UK Practice Test 38",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-39/",
+      "exam_id": 183,
+      "title": "UK Practice Test 39",
+      "question_count": 24
+    },
+    {
+      "source_url": "https://lifeintheuktestweb.co.uk/test-40/",
+      "exam_id": 184,
+      "title": "UK Practice Test 40",
+      "question_count": 24
+    }
+  ],
+  "backup_path": "/root/citizentest-backups/content-import-20261206T162550Z",
+  "completed_at": "2026-12-06T16:25:52.342608+00:00",
+  "verification": {
+    "public_content_version": "2026-12-06T16:28:27.780Z",
+    "uk_tests": 115,
+    "total_tests": 165,
+    "total_questions": 3869,
+    "imported_tests_checked": 90,
+    "imported_question_occurrences_checked": 2160,
+    "idempotency_no_new_rows": true,
+    "existing_content_preserved_on_rerun": true,
+    "api_running": true,
+    "api_restarts": 0
+  }
+}
