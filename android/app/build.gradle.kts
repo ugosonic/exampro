@@ -1,88 +1,60 @@
 import java.util.Properties
+import java.io.File
 import org.gradle.api.GradleException
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    id("kotlin-android")
     id("dev.flutter.flutter-gradle-plugin")
-    id("com.google.gms.google-services")
 }
 
-val keystoreProperties = Properties()
-val keystorePropertiesFile = rootProject.file("key.properties")
-if (keystorePropertiesFile.exists()) {
-    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
-}
-val hasInjectedSigning =
-    !providers.gradleProperty("android.injected.signing.store.file").orNull.isNullOrBlank()
-val isReleaseTaskRequested =
-    gradle.startParameter.taskNames.any { task ->
-        task.contains("release", ignoreCase = true) ||
-            task.contains("bundle", ignoreCase = true)
-    }
-
+// Only the preview build updates the locally installed prototype.
+// The default application ID is the existing approved Play app.
+val previewBuild = System.getenv("LIFEUK_PREVIEW") == "true"
+val signingFile = File(System.getenv("LIFEUK_KEY_PROPERTIES") ?: rootProject.file("key.properties").absolutePath)
+val signingProperties = Properties()
+if (signingFile.exists()) signingFile.inputStream().use { signingProperties.load(it) }
+val releaseRequested = gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) || it.contains("bundle", ignoreCase = true) }
 
 android {
     namespace = "com.zenovtech.citizentest"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
-
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
         isCoreLibraryDesugaringEnabled = true
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.zenovtech.citizentest"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        applicationId = if (previewBuild) "com.example.exampro" else "com.zenovtech.citizentest"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
     signingConfigs {
-        create("release") {
-            if (keystorePropertiesFile.exists()) {
-                keyAlias = keystoreProperties["keyAlias"] as String
-                keyPassword = keystoreProperties["keyPassword"] as String
-                storeFile = file(keystoreProperties["storeFile"] as String)
-                storePassword = keystoreProperties["storePassword"] as String
+        create("playUpload") {
+            if (signingFile.exists()) {
+                keyAlias = signingProperties.getProperty("keyAlias")
+                keyPassword = signingProperties.getProperty("keyPassword")
+                storePassword = signingProperties.getProperty("storePassword")
+                val configured = File(signingProperties.getProperty("storeFile"))
+                val originalRelative = File(File(signingFile.parentFile, "app"), configured.path)
+                storeFile = if (configured.isAbsolute) configured else if (originalRelative.exists()) originalRelative else File(signingFile.parentFile, configured.path)
             }
         }
     }
-
     buildTypes {
         release {
-            if (isReleaseTaskRequested && !keystorePropertiesFile.exists() && !hasInjectedSigning) {
-                throw GradleException(
-                    "Missing android/key.properties. Provide your Play upload key in android/key.properties " +
-                        "or build from Android Studio's Generate Signed Bundle flow with a selected keystore.",
-                )
+            if (releaseRequested && !previewBuild && !signingFile.exists()) {
+                throw GradleException("Provide the existing Play upload signing key using android/key.properties or LIFEUK_KEY_PROPERTIES. Production builds never fall back to debug signing.")
             }
-            signingConfig = when {
-                keystorePropertiesFile.exists() -> signingConfigs.getByName("release")
-                isReleaseTaskRequested -> null
-                else -> signingConfigs.getByName("debug")
-            }
-            isMinifyEnabled = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+            signingConfig = if (previewBuild) signingConfigs.getByName("debug") else signingConfigs.getByName("playUpload")
         }
     }
 }
 
-flutter {
-    source = "../.."
-}
-
-dependencies {
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
-}
+kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
+dependencies { coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4") }
+flutter { source = "../.." }

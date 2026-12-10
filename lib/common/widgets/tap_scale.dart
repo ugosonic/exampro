@@ -5,21 +5,35 @@ class TapScale extends StatefulWidget {
   final VoidCallback? onTap;
   final double scale;
   final Duration duration;
-  const TapScale({super.key, required this.child, this.onTap, this.scale = 0.98, this.duration = const Duration(milliseconds: 120)});
+  const TapScale({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.scale = 0.98,
+    this.duration = const Duration(milliseconds: 120),
+  });
 
   @override
   State<TapScale> createState() => _TapScaleState();
 }
 
-class _TapScaleState extends State<TapScale> with SingleTickerProviderStateMixin {
+class _TapScaleState extends State<TapScale>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _animation;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: widget.duration, reverseDuration: widget.duration);
-    _animation = Tween<double>(begin: 1, end: widget.scale).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+    _controller = AnimationController(
+      vsync: this,
+      duration: widget.duration,
+      reverseDuration: widget.duration,
+    );
+    _animation = Tween<double>(
+      begin: 1,
+      end: widget.scale,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
   }
 
   @override
@@ -37,10 +51,10 @@ class _TapScaleState extends State<TapScale> with SingleTickerProviderStateMixin
       onTap: widget.onTap,
       child: AnimatedBuilder(
         animation: _animation,
-        builder: (context, child) => Transform.scale(scale: _animation.value, child: child),
+        builder: (context, child) =>
+            Transform.scale(scale: _animation.value, child: child),
         child: widget.child,
       ),
     );
   }
 }
-

@@ -1,750 +1,486 @@
+import 'package:exampro/core/purchases/content_access.dart';
+import 'package:exampro/features/purchases/unlock_screen.dart';
+import 'package:exampro/core/reviews/review_service.dart';
 import 'dart:async';
-import 'package:citizentest/common/widgets/tap_scale.dart';
-import 'package:citizentest/core/analytics/analytics.dart';
-import 'package:citizentest/core/db/app_database.dart';
-import 'package:citizentest/core/db/db_provider.dart';
-import 'package:citizentest/core/notifications/pending_test_reminder.dart';
-import 'package:citizentest/features/exam/data/exam_repository.dart';
-import 'package:citizentest/features/sync/data/sync_repository.dart';
-import 'package:citizentest/features/dashboard/data/progress_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:citizentest/features/auth/application/auth_session.dart';
-import 'package:citizentest/core/ads/ad_service.dart';
+import 'package:exampro/common/widgets/uk_brand.dart';
+import 'package:exampro/core/offline/question_bank.dart';
+import 'package:exampro/core/offline/practice_progress.dart';
 
 class ExamPlayerScreen extends ConsumerStatefulWidget {
   final String examId;
-  final int? attemptId;
-  final String? mode; // 'practice' (default) or 'assignment'
-  final int? categoryId; // when practicing entire category
-  const ExamPlayerScreen({
-    super.key,
-    required this.examId,
-    this.attemptId,
-    this.mode,
-    this.categoryId,
-  });
-
+  const ExamPlayerScreen({super.key, required this.examId});
   @override
   ConsumerState<ExamPlayerScreen> createState() => _ExamPlayerScreenState();
 }
 
 class _ExamPlayerScreenState extends ConsumerState<ExamPlayerScreen> {
-  int index = 0;
-  int? attemptId;
-  late final int examId;
-  List<Question> questions0 = const [];
-  Map<int, List<Choice>> options0 = const {};
-  final Map<int, Set<int>> selections = {}; // questionId -> selected option IDs
-  final Set<int> revealed = {}; // questionIds whose explanation is revealed
-  Exam? exam0;
-  Attempt? attempt;
-  Timer? ticker;
-  Timer? syncDebounce;
-  int remainingSec = 0;
-  bool autoSubmitted = false;
-  String mode = 'practice';
-  final Set<int> skipped = {}; // skipped question IDs
-  final Set<int> _practiceQuestionsCountedForAds = {};
-
+  Timer? _timer;
+  bool _busy = false, _reviewQueued = false;
+  String? _error;
+  PracticeSession? get _session => ref
+      .read(practiceProgressProvider)
+      .valueOrNull
+      ?.sessions
+      .where((s) => s.id.toString() == widget.examId)
+      .firstOrNull;
   @override
   void initState() {
     super.initState();
-    examId = int.tryParse(widget.examId) ?? 0;
-    ref
-        .read(analyticsProvider)
-        .event('exam_start', params: {'examId': widget.examId});
-    load();
-  }
-
-  Future<void> load() async {
-    try {
-      mode = (widget.mode ?? 'practice');
-      final repo = ref.read(examRepositoryProvider);
-      // start or resume attempt
-      if (widget.attemptId != null) {
-        attemptId = widget.attemptId;
-        // jump to next unanswered index
-        final answered = await repo.countAnswers(attemptId!);
-        setState(() => index = answered);
-      } else if (widget.categoryId == null && mode != 'practice') {
-        // Only create attempt for assignment (or exam-bound practice), never for category practice
-        final user = ref.read(currentUserProvider);
-        final email = user?.email ?? 'guest@local';
-        attemptId = await repo.startAttempt(
-          examId: examId,
-          mode: mode,
-          userEmail: email,
-        );
-        queueSync(email);
-      }
-      // load questions and options
-      final list = (widget.categoryId != null)
-          ? await repo.questionsForCategory(widget.categoryId!)
-          : await repo.questionsForExam(examId);
-      if (list.isEmpty) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('No questions available for this exam yet'),
-            ),
-          );
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted) return;
-            if (widget.categoryId != null) {
-              context.go('/categories/${widget.categoryId}');
-            } else if (examId != 0) {
-              context.go('/exam/$examId');
-            } else {
-              context.go('/dashboard');
-            }
-          });
-        }
-        return;
-      }
-      // load exam and attempt
-      final db = ref.read(dbProvider);
-      final exam = await repo.getExam(examId);
-      Attempt? att;
-      if (attemptId != null) {
-        att = await (db.select(
-          db.attempts,
-        )..where((t) => t.id.equals(attemptId!))).getSingleOrNull();
-      }
-      if (attemptId != null) {
-        await _syncPendingReminder();
-      }
-      // load previous selections if resuming
-      if (attemptId != null && widget.attemptId != null) {
-        final saved = await repo.loadSelections(attemptId!);
-        selections.addAll({
-          for (final e in saved.entries) e.key: e.value.toSet(),
-        });
-      }
-      setState(() {
-        questions0 = [for (final q in list) q.question];
-        options0 = {for (final q in list) q.question.id: q.options};
-        exam0 = exam;
-        attempt = att;
-      });
-      // Practice-all resume prompt
-      if (widget.categoryId != null) {
-        final user = ref.read(currentUserProvider);
-        final email = user?.email ?? 'guest@local';
-        final saved = await repo.practiceProgress(
-          categoryId: widget.categoryId!,
-          userEmail: email,
-        );
-        if (saved > 0 && saved < questions0.length) {
-          WidgetsBinding.instance.addPostFrameCallback((_) async {
-            if (!mounted) return;
-            final cont = await showDialog<bool>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: const Text('Continue practice?'),
-                content: Text(
-                  'You stopped at question ${saved + 1} of ${questions0.length}. Continue or start over?',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(ctx).pop(false),
-                    child: const Text('Start over'),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.of(ctx).pop(true),
-                    child: const Text('Continue'),
-                  ),
-                ],
-              ),
-            );
-            if (cont == true) {
-              setState(() => index = saved);
-            } else {
-              await repo.resetPracticeProgress(
-                categoryId: widget.categoryId!,
-                userEmail: email,
-              );
-              queueSync(email);
-              await _syncPendingReminder();
-              setState(() => index = 0);
-            }
-          });
-        }
-      }
-      startTimer();
-    } catch (e) {
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Failed to load exam: $e')));
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        if (widget.categoryId != null) {
-          context.go('/categories/${widget.categoryId}');
-        } else if (examId != 0) {
-          context.go('/exam/$examId');
-        } else {
-          context.go('/dashboard');
+      final s = _session;
+      if (s != null &&
+          !s.complete &&
+          s.deadline != null &&
+          ref.read(contentAccessProvider)?.canStart(s.examId, s.questionIds) ==
+              true) {
+        if (!DateTime.now().toUtc().isBefore(s.deadline!) && !_busy) {
+          _save(() => ref.read(practiceProgressProvider.notifier).finish(s.id));
         }
-      });
-    }
+        setState(() {});
+      }
+    });
   }
 
   @override
   void dispose() {
-    ticker?.cancel();
-    syncDebounce?.cancel();
+    _timer?.cancel();
     super.dispose();
   }
 
-  void queueSync(String email) {
-    syncDebounce?.cancel();
-    syncDebounce = Timer(const Duration(seconds: 1), () async {
-      try {
-        await ref.read(syncRepositoryProvider).pushUserProgress(email);
-      } catch (_) {}
+  Future<void> _save(Future<void> Function() operation) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
     });
-  }
-
-  Future<void> _syncPendingReminder() async {
     try {
-      await PendingTestReminderService.sync(ref.read(dbProvider));
+      await operation();
     } catch (_) {
-      // Notification scheduling must not break exam flow.
-    }
-  }
-
-  void startTimer() {
-    if (mode == 'practice') return; // practice is always untimed
-    final ex = exam0;
-    final att = attempt;
-    if (ex == null || att == null) return;
-    final limitSec = (ex.timeLimitMinutes) * 60;
-    if (limitSec <= 0) return; // no timer
-    final elapsed = DateTime.now().difference(att.startedAt).inSeconds;
-    final remaining = limitSec - elapsed;
-    if (remaining <= 0) {
-      autoSubmit();
-      return;
-    }
-    setState(() => remainingSec = remaining);
-    ticker?.cancel();
-    ticker = Timer.periodic(const Duration(seconds: 1), (t) async {
-      if (!mounted) return;
-      if (remainingSec <= 1) {
-        t.cancel();
-        await autoSubmit();
-      } else {
-        setState(() => remainingSec--);
+      if (mounted) {
+        setState(
+          () => _error =
+              'Could not save your progress. Please retry before leaving.',
+        );
       }
-    });
-  }
-
-  int? firstSkippedPendingIndex() {
-    if (skipped.isEmpty) return null;
-    for (var i = 0; i < questions0.length; i++) {
-      if (skipped.contains(questions0[i].id)) return i;
-    }
-    return null;
-  }
-
-  Future<void> autoSubmit() async {
-    if (autoSubmitted) return;
-    autoSubmitted = true;
-    if (attemptId != null) {
-      await ref.read(examRepositoryProvider).submitAttempt(attemptId!);
-      await _syncPendingReminder();
-      await ref.read(adServiceProvider).showInterstitial(AdPlacement.afterTest);
-      if (mounted) context.go('/result/$attemptId');
-    } else if (mounted) {
-      if (widget.categoryId != null) {
-        context.go('/categories/${widget.categoryId}');
-      } else {
-        Navigator.of(context).pop();
-      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _showPracticeAdIfDue(int questionId) async {
-    if (mode != 'practice' ||
-        !_practiceQuestionsCountedForAds.add(questionId)) {
-      return;
+  Future<void> _finish(PracticeSession s) async {
+    final unanswered = s.questionIds
+        .where((id) => (s.answers[id] ?? []).isEmpty)
+        .length;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Finish this test?'),
+        content: Text(
+          unanswered > 0
+              ? 'You have $unanswered unanswered questions. They will count as incorrect.'
+              : 'Your answers are ready to mark.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Keep practising'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Finish test'),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true && mounted) {
+      await _save(
+        () => ref.read(practiceProgressProvider.notifier).finish(s.id),
+      );
     }
-    if (_practiceQuestionsCountedForAds.length % 20 != 0) return;
-    await ref
-        .read(adServiceProvider)
-        .showInterstitial(AdPlacement.practiceCheckpoint);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (questions0.isEmpty) {
-      return const Scaffold(
-        body: SafeArea(child: Center(child: CircularProgressIndicator())),
+    final bank = ref.watch(questionBankProvider).valueOrNull;
+    final progress = ref.watch(practiceProgressProvider).valueOrNull;
+    final s = progress?.sessions
+        .where((s) => s.id.toString() == widget.examId)
+        .firstOrNull;
+    final theme = Theme.of(context);
+    if (bank == null || progress == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (s == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: const Center(child: Text('This saved test could not be found.')),
       );
     }
-    final q = questions0[index];
-    final options = options0[q.id]!;
-    final correctIds = options
-        .where((o) => o.isCorrect)
-        .map((o) => o.id)
-        .toSet();
-    final allowsMultiple = _allowsMultiple(q, options);
-    final maxSelections = _maxSelectableAnswers(options, allowsMultiple);
-    final selected = selections[q.id] ?? <int>{};
-    final hasSelection = selected.isNotEmpty;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Q ${index + 1}/${questions0.length}'),
-        actions: [
-          IconButton(
-            tooltip: 'Save',
-            icon: const Icon(Icons.bookmark_outline),
-            onPressed: () async {
-              final user = ref.read(currentUserProvider);
-              final email = user?.email ?? 'guest@local';
-              final q = questions0[index];
-              await ref
-                  .read(examRepositoryProvider)
-                  .toggleSaved(questionId: q.id, userEmail: email);
-              queueSync(email);
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Updated saved questions')),
-                );
-              }
-            },
-          ),
-          if (widget.categoryId == null)
-            IconButton(
-              tooltip: 'Report',
-              icon: const Icon(Icons.flag_outlined),
-              onPressed: () async {
-                final comment = await _promptComment(context);
-                if (comment == null || comment.trim().isEmpty) return;
-                final user = ref.read(currentUserProvider);
-                final email = user?.email ?? 'guest@local';
-                await ref
-                    .read(examRepositoryProvider)
-                    .submitReport(
-                      examId: examId,
-                      userEmail: email,
-                      comment: comment.trim(),
-                    );
-                if (context.mounted) {
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(const SnackBar(content: Text('Report sent')));
-                }
-              },
-            ),
-          if ((exam0?.timeLimitMinutes ?? 0) > 0)
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12.0,
-                vertical: 14,
-              ),
-              child: Text(_formatTime(remainingSec)),
-            ),
-        ],
-      ),
-      body: SafeArea(
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: _themeGradient(exam0?.themeKey ?? 0),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          q.body,
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(
-                                fontSize: () {
-                                  final w = MediaQuery.of(context).size.width;
-                                  return (w * 0.06)
-                                      .clamp(18.0, 22.0)
-                                      .toDouble();
-                                }(),
-                              ),
-                        ),
-                        const SizedBox(height: 12),
-                        ...options.map(
-                          (o) => option(
-                            context,
-                            o,
-                            correctIds.contains(o.id),
-                            allowsMultiple,
-                            maxSelections,
-                          ),
-                        ),
-                        if (allowsMultiple)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8.0),
-                            child: Text(
-                              'Select up to $maxSelections answers.',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ),
-                        if (mode == 'practice' && revealed.contains(q.id))
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8.0),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 250),
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: _isSelectionCorrect(selected, correctIds)
-                                    ? Colors.green.withValues(alpha: 0.1)
-                                    : Colors.red.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                q.explanation.isEmpty ? ' ' : q.explanation,
-                              ),
-                            ),
-                          ),
-                      ],
+    if (ref.watch(contentAccessProvider)?.canStart(s.examId, s.questionIds) !=
+        true) {
+      return const UnlockScreen();
+    }
+    if (s.complete) {
+      if (!_reviewQueued) {
+        _reviewQueued = true;
+        final route = ModalRoute.of(context);
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          await Future<void>.delayed(const Duration(seconds: 2));
+          if (!mounted || route?.isCurrent != true) return;
+          final completed =
+              ref
+                  .read(practiceProgressProvider)
+                  .valueOrNull
+                  ?.sessions
+                  .where(
+                    (session) =>
+                        session.complete &&
+                        session.examId != 0 &&
+                        session.questionIds.length == 24,
+                  )
+                  .length ??
+              0;
+          await ref.read(reviewServiceProvider).maybeRequest(completed);
+        });
+      }
+      return _results(context, s, bank);
+    }
+    final q = bank.byId[s.questionIds[s.index]];
+    if (q == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: const Center(
+          child: Text('This question is not in the offline bank.'),
+        ),
+      );
+    }
+    final selected = s.answers[q.id] ?? <int>[];
+    final checked = s.checked.contains(q.id) && s.mode != 'mock';
+    final remaining = s.deadline
+        ?.difference(DateTime.now().toUtc())
+        .inSeconds
+        .clamp(0, 2700);
+    return PopScope(
+      canPop: !_busy,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(s.mode == 'mock' ? 'UK timed test' : 'UK practice'),
+          actions: [
+            if (remaining != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Center(
+                  child: Text(
+                    '${(remaining ~/ 60).toString().padLeft(2, '0')}:${(remaining % 60).toString().padLeft(2, '0')}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: remaining < 300 ? theme.colorScheme.error : null,
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    OutlinedButton(onPressed: null, child: const Text('Skip')),
-                    const Spacer(),
-                    Expanded(
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: Theme.of(
-                            context,
-                          ).colorScheme.surface.withValues(alpha: 0.9),
-                          foregroundColor: Theme.of(
-                            context,
-                          ).colorScheme.onSurface,
-                        ),
-                        onPressed: index > 0
-                            ? () {
-                                final i = index - 1;
-                                setState(() => index = i);
-                              }
-                            : null,
-                        child: const Text('Back'),
-                      ),
+              ),
+            IconButton(
+              tooltip: progress.saved.contains(q.id)
+                  ? 'Remove bookmark'
+                  : 'Save question',
+              onPressed: _busy
+                  ? null
+                  : () => _save(
+                      () => ref
+                          .read(practiceProgressProvider.notifier)
+                          .bookmark(q.id),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Theme.of(
-                            context,
-                          ).colorScheme.primary,
-                          foregroundColor: Theme.of(
-                            context,
-                          ).colorScheme.onPrimary,
+              icon: Icon(
+                progress.saved.contains(q.id)
+                    ? Icons.bookmark
+                    : Icons.bookmark_border,
+              ),
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 8, 22, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'QUESTION ${s.index + 1} OF ${s.questionIds.length}',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              letterSpacing: 1.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
-                        onPressed: () async {
-                          if (!hasSelection) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Select at least one option before continuing.',
-                                ),
-                              ),
-                            );
-                            return;
-                          }
-                          if (allowsMultiple &&
-                              selected.length > maxSelections) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'You can select up to $maxSelections answers for this question.',
-                                ),
-                              ),
-                            );
-                            return;
-                          }
-                          // Save answer (if any)
-                          if (attemptId != null) {
-                            final opts = options0[q.id]!;
-                            final correct = opts
-                                .where((x) => x.isCorrect)
-                                .map((x) => x.id)
-                                .toSet();
-                            final sel = selections[q.id] ?? <int>{};
-                            final ok = _isSelectionCorrect(sel, correct);
-                            if (sel.isNotEmpty) {
-                              await ref
-                                  .read(examRepositoryProvider)
-                                  .saveAnswer(
-                                    attemptId: attemptId!,
-                                    questionId: q.id,
-                                    selectedOptionIds: sel.toList(),
-                                    points: ok ? 1 : 0,
-                                    isCorrect: ok,
-                                  );
-                              final u = ref.read(currentUserProvider);
-                              queueSync(u?.email ?? 'guest@local');
-                              skipped.remove(q.id);
-                              // Ping dashboard pies
-                              ref.read(progressTickProvider.notifier).state++;
-                            }
-                          } else if (widget.categoryId != null) {
-                            // Practice-all: save progress to next index if selected
-                            final sel = selections[q.id] ?? <int>{};
-                            if (sel.isNotEmpty) {
-                              final opts = options0[q.id]!;
-                              final correct = opts
-                                  .where((x) => x.isCorrect)
-                                  .map((x) => x.id)
-                                  .toSet();
-                              final ok = _isSelectionCorrect(sel, correct);
-                              final u = ref.read(currentUserProvider);
-                              final email = u?.email ?? 'guest@local';
-                              await ref
-                                  .read(examRepositoryProvider)
-                                  .savePracticeAnswer(
-                                    categoryId: widget.categoryId!,
-                                    questionId: q.id,
-                                    userEmail: email,
-                                    isCorrect: ok,
-                                  );
-                              // Ping dashboard pies
-                              ref.read(progressTickProvider.notifier).state++;
-                            }
-                          }
-
-                          await _showPracticeAdIfDue(q.id);
-
-                          if (mode == 'practice') {
-                            if (!revealed.contains(q.id)) {
-                              setState(() => revealed.add(q.id));
-                              return;
-                            }
-                          }
-
-                          // Next / Submit or revisit skipped
-                          if (index < questions0.length - 1) {
-                            final i = index + 1;
-                            setState(() => index = i);
-                            if (widget.categoryId != null) {
-                              final u = ref.read(currentUserProvider);
-                              final email = u?.email ?? 'guest@local';
-                              await ref
-                                  .read(examRepositoryProvider)
-                                  .savePracticeProgress(
-                                    categoryId: widget.categoryId!,
-                                    userEmail: email,
-                                    index: i,
-                                  );
-                              queueSync(email);
-                              await _syncPendingReminder();
-                            }
-                          } else {
-                            final pending = firstSkippedPendingIndex();
-                            if (pending != null) {
-                              setState(() => index = pending);
-                            } else {
-                              ref
-                                  .read(analyticsProvider)
-                                  .event(
-                                    'exam_submit',
-                                    params: {'examId': widget.examId},
-                                  );
-                              final u = ref.read(currentUserProvider);
-                              queueSync(u?.email ?? 'guest@local');
-                              if (widget.categoryId != null) {
-                                final email = (u?.email ?? 'guest@local');
-                                await ref
-                                    .read(examRepositoryProvider)
-                                    .savePracticeProgress(
-                                      categoryId: widget.categoryId!,
-                                      userEmail: email,
-                                      index: questions0.length,
-                                    );
-                                queueSync(email);
-                                await _syncPendingReminder();
-                              }
-                              await autoSubmit();
-                            }
-                          }
-                        },
-                        child: Text(() {
-                          if (mode == 'practice') {
-                            return !revealed.contains(q.id)
-                                ? 'Check'
-                                : (index < questions0.length - 1
-                                      ? 'Next'
-                                      : (skipped.isNotEmpty
-                                            ? 'Review Skipped'
-                                            : 'Submit'));
-                          }
-                          return index < questions0.length - 1
-                              ? 'Next'
-                              : (skipped.isNotEmpty
-                                    ? 'Review Skipped'
-                                    : 'Submit');
-                        }()),
+                        Icon(
+                          _error != null
+                              ? Icons.error_outline
+                              : _busy
+                              ? Icons.sync
+                              : Icons.check_circle_outline,
+                          size: 15,
+                          color: _error != null
+                              ? theme.colorScheme.error
+                              : theme.colorScheme.secondary,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          _error != null
+                              ? 'Save failed'
+                              : _busy
+                              ? 'Saving…'
+                              : 'Saved offline',
+                          style: theme.textTheme.labelSmall,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: (s.index + 1) / s.questionIds.length,
+                        minHeight: 5,
                       ),
                     ),
                   ],
                 ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget option(
-    BuildContext context,
-    Choice o,
-    bool isCorrect,
-    bool allowsMultiple,
-    int maxSelections,
-  ) {
-    final q = questions0[index];
-    final selected = selections[q.id] ?? <int>{};
-    final isSelected = selected.contains(o.id);
-    final showCorrect = (mode == 'practice') && revealed.contains(q.id);
-    Color? bg;
-    Color? border;
-    Color iconColor = Theme.of(context).colorScheme.primary;
-    if (showCorrect) {
-      if (isCorrect) {
-        bg = Colors.green.withValues(alpha: 0.12);
-        border = Colors.green.withValues(alpha: 0.6);
-        iconColor = Colors.green;
-      } else if (isSelected) {
-        bg = Colors.red.withValues(alpha: 0.10);
-        border = Colors.red.withValues(alpha: 0.5);
-        iconColor = Colors.red;
-      }
-    } else {
-      if (isSelected) {
-        bg = Theme.of(context).colorScheme.primary.withValues(alpha: 0.10);
-        border = Theme.of(context).colorScheme.primary.withValues(alpha: 0.4);
-        iconColor = Theme.of(context).colorScheme.primary;
-      }
-    }
-    bg ??= Theme.of(context).cardTheme.color;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: TapScale(
-        onTap: () async {
-          if (mode == 'practice' && revealed.contains(q.id)) {
-            return; // lock changes after reveal
-          }
-          final current = selections[q.id] ?? <int>{};
-          final isAdding = allowsMultiple && !current.contains(o.id);
-          if (isAdding && current.length >= maxSelections) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  'You can select up to $maxSelections answers for this question.',
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(22),
+                  children: [
+                    Text(
+                      q.topic.toUpperCase(),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.primary,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      q.text,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      q.answers.length > 1
+                          ? 'Choose ${q.answers.length} answers'
+                          : 'Choose one answer',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    for (var i = 0; i < q.options.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Builder(
+                          builder: (context) {
+                            final isSelected = selected.contains(i),
+                                correct = q.answers.contains(i);
+                            final colour = checked
+                                ? (correct
+                                      ? const Color(0xFF17846C)
+                                      : isSelected
+                                      ? theme.colorScheme.error
+                                      : theme.colorScheme.outlineVariant)
+                                : isSelected
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.outlineVariant;
+                            return Semantics(
+                              button: true,
+                              selected: isSelected,
+                              label: 'Option ${i + 1}: ${q.options[i]}',
+                              child: Material(
+                                color: checked && correct
+                                    ? const Color(
+                                        0xFF17846C,
+                                      ).withValues(alpha: .10)
+                                    : isSelected
+                                    ? theme.colorScheme.primaryContainer
+                                    : theme.colorScheme.surface,
+                                borderRadius: BorderRadius.circular(18),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(18),
+                                  onTap: _busy || checked
+                                      ? null
+                                      : () => _save(() async {
+                                          final next = q.answers.length == 1
+                                              ? <int>[i]
+                                              : <int>[...selected];
+                                          if (q.answers.length > 1) {
+                                            if (next.contains(i)) {
+                                              next.remove(i);
+                                            } else if (next.length <
+                                                q.answers.length) {
+                                              next.add(i);
+                                            }
+                                          }
+                                          await ref
+                                              .read(
+                                                practiceProgressProvider
+                                                    .notifier,
+                                              )
+                                              .select(s.id, q.id, next);
+                                        }),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(18),
+                                    decoration: BoxDecoration(
+                                      border: Border.all(
+                                        color: colour,
+                                        width: isSelected || checked && correct
+                                            ? 1.8
+                                            : 1,
+                                      ),
+                                      borderRadius: BorderRadius.circular(18),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          checked && correct
+                                              ? Icons.check_circle
+                                              : checked && isSelected
+                                              ? Icons.cancel_outlined
+                                              : q.answers.length > 1
+                                              ? (isSelected
+                                                    ? Icons.check_box
+                                                    : Icons
+                                                          .check_box_outline_blank)
+                                              : (isSelected
+                                                    ? Icons.radio_button_checked
+                                                    : Icons.radio_button_off),
+                                          color: colour,
+                                        ),
+                                        const SizedBox(width: 14),
+                                        Expanded(
+                                          child: Text(
+                                            q.options[i],
+                                            style: theme.textTheme.bodyLarge
+                                                ?.copyWith(height: 1.4),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    if (checked)
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(18),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    q.isCorrect(selected)
+                                        ? Icons.check_circle
+                                        : Icons.lightbulb_outline,
+                                    color: theme.colorScheme.secondary,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    q.isCorrect(selected)
+                                        ? 'Well done!'
+                                        : 'Keep learning',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                q.explanation.isEmpty
+                                    ? 'Correct answer: ${q.answers.map((i) => q.options[i]).join(', ')}'
+                                    : q.explanation,
+                                style: const TextStyle(height: 1.6),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 14),
+                        child: Text(
+                          _error!,
+                          style: TextStyle(color: theme.colorScheme.error),
+                        ),
+                      ),
+                    const SizedBox(height: 16),
+                    TextButton(
+                      onPressed: _busy ? null : () => _finish(s),
+                      child: const Text('Finish and see results'),
+                    ),
+                  ],
                 ),
               ),
-            );
-            return;
-          }
-          setState(() {
-            final sel = selections.putIfAbsent(q.id, () => <int>{});
-            if (allowsMultiple) {
-              if (sel.contains(o.id)) {
-                sel.remove(o.id);
-              } else {
-                sel.add(o.id);
-              }
-            } else {
-              sel
-                ..clear()
-                ..add(o.id);
-            }
-          });
-          if (attemptId != null) {
-            final options = options0[q.id]!;
-            final correct = options
-                .where((x) => x.isCorrect)
-                .map((x) => x.id)
-                .toSet();
-            final sel = selections[q.id] ?? <int>{};
-            final ok = _isSelectionCorrect(sel, correct);
-            await ref
-                .read(examRepositoryProvider)
-                .saveAnswer(
-                  attemptId: attemptId!,
-                  questionId: q.id,
-                  selectedOptionIds: sel.toList(),
-                  points: ok ? 1 : 0,
-                  isCorrect: ok,
-                );
-            final u = ref.read(currentUserProvider);
-            queueSync(u?.email ?? 'guest@local');
-            skipped.remove(q.id);
-            ref.read(progressTickProvider.notifier).state++;
-          } else if (widget.categoryId != null) {
-            final options = options0[q.id]!;
-            final correct = options
-                .where((x) => x.isCorrect)
-                .map((x) => x.id)
-                .toSet();
-            final sel = selections[q.id] ?? <int>{};
-            final ok = _isSelectionCorrect(sel, correct);
-            final u = ref.read(currentUserProvider);
-            final email = u?.email ?? 'guest@local';
-            await ref
-                .read(examRepositoryProvider)
-                .savePracticeAnswer(
-                  categoryId: widget.categoryId!,
-                  questionId: q.id,
-                  userEmail: email,
-                  isCorrect: ok,
-                );
-            await ref
-                .read(examRepositoryProvider)
-                .savePracticeProgress(
-                  categoryId: widget.categoryId!,
-                  userEmail: email,
-                  index: index,
-                );
-            queueSync(email);
-            await _syncPendingReminder();
-            ref.read(progressTickProvider.notifier).state++;
-          }
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            color: bg,
-            border: Border.all(color: border ?? Colors.black12),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                allowsMultiple
-                    ? (isSelected
-                          ? Icons.check_box
-                          : Icons.check_box_outline_blank)
-                    : (isSelected
-                          ? Icons.radio_button_checked
-                          : Icons.radio_button_off),
-                color: iconColor,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 12, 22, 18),
+                child: Row(
+                  children: [
+                    OutlinedButton(
+                      onPressed: _busy || s.index == 0
+                          ? null
+                          : () => _save(
+                              () => ref
+                                  .read(practiceProgressProvider.notifier)
+                                  .move(s.id, s.index - 1),
+                            ),
+                      child: const Icon(Icons.arrow_back_rounded),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: _busy
+                            ? null
+                            : s.mode != 'mock' && !checked
+                            ? selected.length == q.answers.length
+                                  ? () => _save(
+                                      () => ref
+                                          .read(
+                                            practiceProgressProvider.notifier,
+                                          )
+                                          .check(s.id, q.id),
+                                    )
+                                  : null
+                            : s.index < s.questionIds.length - 1
+                            ? () => _save(
+                                () => ref
+                                    .read(practiceProgressProvider.notifier)
+                                    .move(s.id, s.index + 1),
+                              )
+                            : () => _finish(s),
+                        child: Text(
+                          s.mode != 'mock' && !checked
+                              ? 'Check answer'
+                              : s.index == s.questionIds.length - 1
+                              ? 'Finish test'
+                              : 'Next question',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(width: 12),
-              Expanded(child: Text(o.label)),
             ],
           ),
         ),
@@ -752,89 +488,135 @@ class _ExamPlayerScreenState extends ConsumerState<ExamPlayerScreen> {
     );
   }
 
-  bool _isSelectionCorrect(Set<int> selected, Set<int> correct) {
-    if (correct.isEmpty) return false;
-    return selected.length == correct.length && selected.containsAll(correct);
-  }
-
-  bool _allowsMultiple(Question q, List<Choice> options) {
-    final correctCount = options.where((o) => o.isCorrect).length;
-    return q.multiple || correctCount > 1;
-  }
-
-  int _maxSelectableAnswers(List<Choice> options, bool allowsMultiple) {
-    if (!allowsMultiple) return 1;
-    final correctCount = options.where((o) => o.isCorrect).length;
-    if (correctCount <= 0) return options.length.clamp(1, options.length);
-    return correctCount.clamp(1, options.length);
-  }
-
-  String _formatTime(int seconds) {
-    if (seconds <= 0) return '00:00';
-    final m = (seconds ~/ 60).toString().padLeft(2, '0');
-    final s = (seconds % 60).toString().padLeft(2, '0');
-    return '$m:$s';
-  }
-
-  Gradient? _themeGradient(int key) {
-    switch (key) {
-      case 1:
-        return const LinearGradient(
-          colors: [Color(0xFFFFD194), Color(0xFFD1913C)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        );
-      case 2:
-        return const LinearGradient(
-          colors: [Color(0xFF00B4DB), Color(0xFF0083B0)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        );
-      case 3:
-        return const LinearGradient(
-          colors: [Color(0xFF56ab2f), Color(0xFFa8e063)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        );
-      case 4:
-        return const LinearGradient(
-          colors: [Color(0xFFDAE2F8), Color(0xFFD6A4A4)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        );
-      case 5:
-        return const LinearGradient(
-          colors: [Color(0xFFFF5F6D), Color(0xFFFFC371)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        );
-      default:
-        return null;
-    }
-  }
-
-  Future<String?> _promptComment(BuildContext context) async {
-    final c = TextEditingController();
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Report exam'),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          maxLines: 4,
-          decoration: const InputDecoration(hintText: 'Describe the issue'),
+  Widget _results(BuildContext context, PracticeSession s, QuestionBank bank) {
+    final theme = Theme.of(context);
+    final correct =
+        s.archivedCorrect ??
+        s.questionIds
+            .where(
+              (id) => bank.byId[id]?.isCorrect(s.answers[id] ?? []) ?? false,
+            )
+            .length;
+    final percent =
+        s.archivedPercent ?? (correct * 100 / s.questionIds.length).round();
+    final passed = s.archivedPercent != null
+        ? percent >= 75
+        : correct / s.questionIds.length >= .75;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Your result'),
+        leading: IconButton(
+          icon: const Icon(Icons.close),
+          tooltip: 'Back to home',
+          onPressed: () => context.go('/dashboard'),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(c.text),
-            child: const Text('Send'),
-          ),
-        ],
+      ),
+      body: ListView.builder(
+        padding: const EdgeInsets.all(22),
+        itemCount: s.questionIds.length + 1,
+        itemBuilder: (context, i) {
+          if (i == 0) {
+            return Column(
+              children: [
+                Icon(
+                  passed
+                      ? Icons.workspace_premium_outlined
+                      : Icons.auto_stories_outlined,
+                  size: 62,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  '$percent%',
+                  style: theme.textTheme.displayLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  passed
+                      ? 'Practice target reached'
+                      : 'Every attempt is progress',
+                  style: theme.textTheme.titleLarge,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '$correct of ${s.questionIds.length} correct · 75% target',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                const OfflinePill(),
+                const SizedBox(height: 22),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => context.go('/dashboard'),
+                    child: const Text('Back to home'),
+                  ),
+                ),
+                const SizedBox(height: 28),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Review your answers',
+                    style: theme.textTheme.titleLarge,
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+            );
+          }
+          final q = bank.byId[s.questionIds[i - 1]];
+          if (q == null) return const SizedBox.shrink();
+          final answers = s.answers[q.id] ?? <int>[];
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Card(
+              child: ExpansionTile(
+                leading: Icon(
+                  q.isCorrect(answers)
+                      ? Icons.check_circle_outline
+                      : Icons.cancel_outlined,
+                  color: q.isCorrect(answers)
+                      ? theme.colorScheme.secondary
+                      : theme.colorScheme.error,
+                ),
+                title: Text(
+                  q.text,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                childrenPadding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Your answer: ${answers.isEmpty ? 'Unanswered' : answers.map((x) => q.options[x]).join(', ')}',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Correct answer: ${q.answers.map((x) => q.options[x]).join(', ')}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      q.explanation,
+                      style: const TextStyle(height: 1.5),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }

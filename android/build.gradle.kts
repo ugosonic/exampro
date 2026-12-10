@@ -1,5 +1,3 @@
-import org.gradle.api.tasks.Delete
-
 allprojects {
     repositories {
         google()
@@ -7,7 +5,7 @@ allprojects {
     }
 }
 
-val newBuildDir =
+val newBuildDir: Directory =
     rootProject.layout.buildDirectory
         .dir("../../build")
         .get()

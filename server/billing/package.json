@@ -1,0 +1,13 @@
+{
+  "name": "lifeuk-store-verifier",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node index.js", "test": "node --test test/*.test.js" },
+  "dependencies": {
+    "@apple/app-store-server-library": "^2.0.0",
+    "express": "^5.2.1",
+    "google-auth-library": "^10.0.0"
+  }
+}

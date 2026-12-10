@@ -1,75 +1,73 @@
 import 'package:flutter/material.dart';
+import 'package:exampro/common/widgets/uk_brand.dart';
 
 class AppTheme {
-  // Sky blue palette for light mode
-  static const _primary = Color(0xFF2C69C9); // sky blue
-  static const _secondary = Color(0xFF7AC3FF); // light aqua
-  static const _tertiary = Color(0xFFFFB74D); // warm accent
-
-  static ThemeData get light {
+  static ThemeData _make(Brightness brightness) {
+    final dark = brightness == Brightness.dark;
     final scheme = ColorScheme.fromSeed(
-      seedColor: _primary,
-      primary: _primary,
-      secondary: _secondary,
-      tertiary: _tertiary,
+      seedColor: ukBlue,
+      brightness: brightness,
+      primary: dark ? const Color(0xFF9AB1FF) : ukBlue,
+      secondary: dark ? const Color(0xFF8CD7C5) : const Color(0xFF157964),
+      surface: dark ? const Color(0xFF111C32) : Colors.white,
     );
-    return ThemeData(useMaterial3: true, colorScheme: scheme).copyWith(
-      scaffoldBackgroundColor: const Color(0xFFF6FAFF),
-      appBarTheme: const AppBarTheme(
+    return ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: dark
+          ? const Color(0xFF091225)
+          : const Color(0xFFF4F6FB),
+      appBarTheme: AppBarTheme(
+        backgroundColor: dark
+            ? const Color(0xFF091225)
+            : const Color(0xFFF4F6FB),
+        foregroundColor: scheme.onSurface,
         elevation: 0,
-        foregroundColor: Color(0xFF0B2540),
+        scrolledUnderElevation: 0,
       ),
       cardTheme: CardThemeData(
-        color: Colors.white,
-        elevation: 1,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        color: scheme.surface,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       ),
-      navigationBarTheme: const NavigationBarThemeData(
-        indicatorColor: Color(0xFFDDEEFF),
-      ),
-      chipTheme: ChipThemeData(
-        backgroundColor: const Color(0xFFE1F2FF),
-        selectedColor: const Color(0xFFFFF0DA),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: scheme.surface,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 18,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: scheme.outlineVariant),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: scheme.outlineVariant),
+        ),
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: ButtonStyle(
-          foregroundColor: WidgetStatePropertyAll(Color(0xFF0B2540)),
-          backgroundColor: WidgetStatePropertyAll(
-            _primary.withValues(alpha: 0.92),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 54),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
           ),
-          overlayColor: WidgetStatePropertyAll(
-            _primary.withValues(alpha: 0.12),
-          ),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, 52),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
           ),
         ),
       ),
     );
   }
 
-  static ThemeData get dark {
-    final scheme = ColorScheme.fromSeed(
-      brightness: Brightness.dark,
-      seedColor: _primary,
-      primary: _primary,
-      secondary: _secondary,
-      tertiary: _tertiary,
-    );
-    return ThemeData(useMaterial3: true, colorScheme: scheme).copyWith(
-      scaffoldBackgroundColor: const Color(0xFF0F1115),
-      cardTheme: CardThemeData(
-        color: const Color(0xFF151921),
-        elevation: 1,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-      navigationBarTheme: const NavigationBarThemeData(
-        indicatorColor: Color(0xFF1E2230),
-      ),
-      chipTheme: ChipThemeData(
-        backgroundColor: const Color(0xFF263238),
-        selectedColor: const Color(0xFF3E2723),
-      ),
-    );
-  }
+  static ThemeData get light => _make(Brightness.light);
+  static ThemeData get dark => _make(Brightness.dark);
 }

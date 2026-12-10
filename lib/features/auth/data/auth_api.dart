@@ -1,29 +1,28 @@
 import 'package:dio/dio.dart';
-import 'package:citizentest/core/network/dio_client.dart';
-import 'package:citizentest/core/config/env_loader.dart';
-import 'package:citizentest/features/auth/domain/models.dart';
+import 'package:exampro/core/network/dio_client.dart';
+import 'package:exampro/features/auth/domain/models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:citizentest/core/auth/token_store.dart';
+import 'package:exampro/core/auth/token_store.dart';
 
 abstract class AuthApi {
   Future<Tokens> signIn({required String email, required String password});
-  Future<User> me({String? accessToken});
+  Future<User> me();
   Future<Tokens> refresh({required String refreshToken});
   Future<Tokens> register({required String email, required String password});
-  Future<void> requestPasswordReset({required String email});
+  Future<void> requestPasswordReset(String email);
 }
 
 class AuthApiImpl implements AuthApi {
-  final Dio dio;
-  final TokenStore store;
-  AuthApiImpl(this.dio, this.store);
+  final Dio _dio;
+  final TokenStore _store;
+  AuthApiImpl(this._dio, this._store);
 
   @override
   Future<Tokens> signIn({
     required String email,
     required String password,
   }) async {
-    final res = await dio.post(
+    final res = await _dio.post(
       '/auth/sign-in',
       data: {'email': email, 'password': password},
     );
@@ -31,20 +30,18 @@ class AuthApiImpl implements AuthApi {
   }
 
   @override
-  Future<User> me({String? accessToken}) async {
-    final token = accessToken ?? await store.getAccessToken();
-    final res = await dio.get(
+  Future<User> me() async {
+    final token = await _store.getAccessToken();
+    final res = await _dio.get(
       '/auth/me',
-      options: token == null
-          ? null
-          : Options(headers: {'Authorization': 'Bearer $token'}),
+      options: Options(headers: {'Authorization': 'Bearer $token'}),
     );
     return User.fromJson(res.data as Map<String, dynamic>);
   }
 
   @override
   Future<Tokens> refresh({required String refreshToken}) async {
-    final res = await dio.post(
+    final res = await _dio.post(
       '/auth/refresh',
       data: {'refresh': refreshToken},
     );
@@ -56,7 +53,7 @@ class AuthApiImpl implements AuthApi {
     required String email,
     required String password,
   }) async {
-    final res = await dio.post(
+    final res = await _dio.post(
       '/auth/register',
       data: {'email': email, 'password': password},
     );
@@ -64,21 +61,24 @@ class AuthApiImpl implements AuthApi {
   }
 
   @override
-  Future<void> requestPasswordReset({required String email}) async {
-    await dio.post('/auth/forgot-password', data: {'email': email});
+  Future<void> requestPasswordReset(String email) async {
+    await _dio.post('/auth/forgot-password', data: {'email': email});
   }
 }
 
 // Simple mock for local development
 class AuthApiMock implements AuthApi {
-  static String? currentEmail;
+  @override
+  Future<Tokens> register({required String email, required String password}) =>
+      signIn(email: email, password: password);
+  @override
+  Future<void> requestPasswordReset(String email) async {}
   @override
   Future<Tokens> signIn({
     required String email,
     required String password,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 400));
-    currentEmail = email;
     return const Tokens(
       access: 'mock-access-token',
       refresh: 'mock-refresh-token',
@@ -86,15 +86,9 @@ class AuthApiMock implements AuthApi {
   }
 
   @override
-  Future<User> me({String? accessToken}) async {
+  Future<User> me() async {
     await Future<void>.delayed(const Duration(milliseconds: 200));
-    if (currentEmail == null) {
-      // Not signed in: signal to caller so UI can show Sign In instead of a placeholder email
-      throw Exception('No active session');
-    }
-    final email = currentEmail!;
-    final role = email.toLowerCase().contains('admin') ? 'admin' : 'user';
-    return User(id: 'u_1', email: email, role: role);
+    return const User(id: 'u_1', email: 'demo@example.com', role: 'user');
   }
 
   @override
@@ -105,36 +99,11 @@ class AuthApiMock implements AuthApi {
       refresh: 'mock-refresh-token-ref',
     );
   }
-
-  @override
-  Future<Tokens> register({
-    required String email,
-    required String password,
-  }) async {
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    currentEmail = email;
-    return const Tokens(
-      access: 'mock-access-token-new',
-      refresh: 'mock-refresh-token-new',
-    );
-  }
-
-  @override
-  Future<void> requestPasswordReset({required String email}) async {
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-  }
 }
 
 final authApiProvider = Provider<AuthApi>((ref) {
-  // Use real API when API_BASE_URL is configured; fall back to mock otherwise.
-  final env = ref
-      .watch(envLoaderProvider)
-      .maybeWhen(data: (e) => e, orElse: () => null);
-  if (env == null || env.apiBaseUrl.isEmpty) {
-    return AuthApiMock();
-  }
   // Use separate raw dio to avoid interceptor cycles
   final dio = ref.watch(authDioProvider);
-  final store = ref.watch(tokenStoreProvider);
-  return AuthApiImpl(dio, store);
+  return AuthApiImpl(dio, ref.watch(tokenStoreProvider));
+  // return AuthApiMock();
 });

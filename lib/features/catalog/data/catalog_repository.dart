@@ -1,224 +1,89 @@
-import 'package:citizentest/core/db/app_database.dart' as db;
-import 'package:citizentest/core/config/env_loader.dart';
 import 'package:drift/drift.dart' as drift;
-import 'package:citizentest/core/db/db_provider.dart';
-import 'package:citizentest/features/catalog/data/content_api.dart';
-import 'package:citizentest/features/catalog/domain/models.dart' as models;
-import 'package:citizentest/core/text/text_sanitizer.dart';
+import 'package:exampro/core/db/app_database.dart';
+import 'package:exampro/core/db/db_provider.dart';
+import 'package:exampro/features/catalog/data/catalog_api.dart';
+import 'package:exampro/features/catalog/domain/models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class CatalogRepository {
-  final db.AppDatabase _db;
-  final ContentApi? _remote;
-  bool _hydratingFromRemote = false;
+  final CatalogApi _api;
+  final AppDatabase _db;
+  CatalogRepository(this._api, this._db);
 
-  CatalogRepository(this._db, [this._remote]);
-
-  Future<String> _loadLang() async {
+  Future<List<Category>> categories() async {
     try {
-      final row = await (_db.select(
-        _db.appSettings,
-      )..where((s) => s.key.equals('lang_code'))).getSingleOrNull();
-      return row?.value.isNotEmpty == true ? row!.value : 'en';
-    } catch (_) {
-      return 'en';
-    }
-  }
-
-  Future<String> translate(
-    String entity,
-    int id,
-    String key,
-    String fallback,
-  ) async {
-    final languageCode = await _loadLang();
-    final fallbackText = sanitizeDisplayText(fallback);
-    if (languageCode == 'en') return fallbackText;
-    try {
-      final rows = await _db
-          .customSelect(
-            'SELECT v FROM translations WHERE entity = ? AND entity_id = ? AND lang = ? AND k = ? LIMIT 1',
-            variables: [
-              drift.Variable(entity),
-              drift.Variable(id),
-              drift.Variable(languageCode),
-              drift.Variable(key),
-            ],
-          )
-          .get();
-      if (rows.isNotEmpty) {
-        return sanitizeDisplayText(
-          (rows.first.data['v'] as String?) ?? fallbackText,
-        );
-      }
-    } catch (_) {}
-    return fallbackText;
-  }
-
-  Future<List<models.Category>> categories() async {
-    var rows =
-        await (_db.select(_db.categories)..orderBy([
-              (t) => drift.OrderingTerm.asc(t.order),
-              (t) => drift.OrderingTerm.asc(t.name),
-            ]))
-            .get();
-    if (rows.isEmpty) {
-      await _tryHydrateCategoriesFromRemote();
-      rows =
-          await (_db.select(_db.categories)..orderBy([
-                (t) => drift.OrderingTerm.asc(t.order),
-                (t) => drift.OrderingTerm.asc(t.name),
-              ]))
-              .get();
-    }
-    return _toModelCategories(rows);
-  }
-
-  Future<List<models.ExamSummary>> exams({int? categoryId}) async {
-    final rows = await _db
-        .customSelect(
-          'SELECT e.id, e.title, e.category_id, e.subcategory_id, e.question_count, '
-          'e.published, e.theme_key FROM exams e '
-          'LEFT JOIN categories c ON c.id = e.category_id '
-          'WHERE e.published = 1 '
-          '${categoryId == null ? '' : 'AND e.category_id = ? '}'
-          'ORDER BY COALESCE(c."order", 0), e.category_id, COALESCE(e.sort_order, e.id), e.id',
-          variables: [if (categoryId != null) drift.Variable<int>(categoryId)],
-        )
-        .get();
-    final exams = <models.ExamSummary>[];
-    for (final r in rows) {
-      final published = _asBool(r.data['published']);
-      final id = (r.data['id'] as num).toInt();
-      exams.add(
-        models.ExamSummary(
-          id: id,
-          title: await translate(
-            'exams',
-            id,
-            'title',
-            r.data['title'] as String,
-          ),
-          categoryId: (r.data['category_id'] as num).toInt(),
-          subcategoryId: (r.data['subcategory_id'] as num?)?.toInt(),
-          questionCount: (r.data['question_count'] as num?)?.toInt() ?? 0,
-          published: published,
-          themeKey: (r.data['theme_key'] as num?)?.toInt() ?? 0,
-        ),
-      );
-    }
-    return exams;
-  }
-
-  Stream<List<models.Category>> watchCategories() {
-    // Watch local DB for reactive updates
-    final stream =
-        (_db.select(_db.categories)..orderBy([
-              (t) => drift.OrderingTerm.asc(t.order),
-              (t) => drift.OrderingTerm.asc(t.name),
-            ]))
-            .watch()
-            .asyncMap((rows) async {
-              if (rows.isEmpty) {
-                await _tryHydrateCategoriesFromRemote();
-                final refreshed =
-                    await (_db.select(_db.categories)..orderBy([
-                          (t) => drift.OrderingTerm.asc(t.order),
-                          (t) => drift.OrderingTerm.asc(t.name),
-                        ]))
-                        .get();
-                return _toModelCategories(refreshed);
-              }
-              return _toModelCategories(rows);
-            });
-    return stream;
-  }
-
-  Future<bool> isCategoryLocked(int id) async {
-    final row = await (_db.select(
-      _db.categories,
-    )..where((c) => c.id.equals(id))).getSingleOrNull();
-    return row?.locked ?? false;
-  }
-
-  Future<List<models.Category>> _toModelCategories(
-    List<db.Category> rows,
-  ) async {
-    final out = <models.Category>[];
-    for (final r in rows) {
-      final name = await translate('categories', r.id, 'name', r.name);
-      out.add(
-        models.Category(
-          id: r.id,
-          name: name,
-          order: r.order,
-          imageUrl: r.imageUrl,
-          locked: r.locked,
-        ),
-      );
-    }
-    return out;
-  }
-
-  Future<void> _tryHydrateCategoriesFromRemote() async {
-    if (_remote == null || _hydratingFromRemote) return;
-    _hydratingFromRemote = true;
-    try {
-      final rows = await _remote.categories();
-      if (rows.isEmpty) return;
+      final res = await _api.categories();
+      // cache
       await _db.transaction(() async {
-        for (final m in rows) {
-          final id = _asInt(m['id']);
-          final name = sanitizeDisplayText((m['name'] ?? '').toString().trim());
-          if (id == null || name.isEmpty) continue;
+        for (final c in res) {
           await _db
               .into(_db.categories)
               .insertOnConflictUpdate(
-                db.CategoriesCompanion(
-                  id: drift.Value(id),
-                  name: drift.Value(name),
-                  order: drift.Value(_asInt(m['order']) ?? 0),
-                  passPercent: drift.Value(_asInt(m['pass_percent']) ?? 60),
-                  imageUrl: drift.Value((m['image_url'] ?? '').toString()),
-                  locked: drift.Value(_asBool(m['locked'])),
+                CategoriesCompanion(
+                  id: drift.Value(c.id),
+                  name: drift.Value(c.name),
+                  order: drift.Value(c.order),
                 ),
               );
         }
       });
+      return res;
     } catch (_) {
-      // Keep local-only mode when remote hydration fails.
-    } finally {
-      _hydratingFromRemote = false;
+      final rows = await _db.select(_db.categories).get();
+      return rows
+          .map((r) => Category(id: r.id, name: r.name, order: r.order))
+          .toList();
     }
   }
 
-  int? _asInt(dynamic value) {
-    if (value == null) return null;
-    if (value is num) return value.toInt();
-    return int.tryParse(value.toString());
-  }
-
-  bool _asBool(dynamic value) {
-    if (value is bool) return value;
-    if (value is num) return value != 0;
-    final text = value?.toString().toLowerCase().trim();
-    return text == 'true' || text == '1';
+  Future<List<ExamSummary>> exams({int? categoryId}) async {
+    try {
+      final res = await _api.exams(categoryId: categoryId);
+      // cache
+      await _db.transaction(() async {
+        for (final e in res) {
+          await _db
+              .into(_db.exams)
+              .insertOnConflictUpdate(
+                ExamsCompanion(
+                  id: drift.Value(e.id),
+                  title: drift.Value(e.title),
+                  categoryId: drift.Value(e.categoryId),
+                  questionCount: drift.Value(e.questionCount),
+                  published: drift.Value(e.published),
+                ),
+              );
+        }
+      });
+      return res;
+    } catch (_) {
+      final query = (categoryId == null)
+          ? _db.select(_db.exams)
+          : (_db.select(_db.exams)
+              ..where((tbl) => tbl.categoryId.equals(categoryId)));
+      final rows = await query.get();
+      return rows
+          .map(
+            (r) => ExamSummary(
+              id: r.id,
+              title: r.title,
+              categoryId: r.categoryId,
+              questionCount: r.questionCount,
+              published: r.published,
+            ),
+          )
+          .toList();
+    }
   }
 }
 
-// Providers
 final catalogRepositoryProvider = Provider<CatalogRepository>((ref) {
-  final dbi = ref.watch(dbProvider);
-  final env = ref
-      .watch(envLoaderProvider)
-      .maybeWhen(data: (e) => e, orElse: () => null);
-  final remote = (env != null && env.apiBaseUrl.isNotEmpty)
-      ? ref.watch(contentApiProvider)
-      : null;
-  return CatalogRepository(dbi, remote);
+  final api = ref.watch(catalogApiProvider);
+  final db = ref.watch(dbProvider);
+  return CatalogRepository(api, db);
 });
 
-final categoriesProvider = StreamProvider<List<models.Category>>((ref) {
+final categoriesProvider = FutureProvider<List<Category>>((ref) async {
   final repo = ref.watch(catalogRepositoryProvider);
-  return repo.watchCategories();
+  return repo.categories();
 });

@@ -1,0 +1,523 @@
+{
+  "sources": [
+    {
+      "name": "Live UK database",
+      "candidates": 2108,
+      "exams": 115
+    },
+    {
+      "name": "Saved study-guide bank",
+      "candidates": 191
+    },
+    {
+      "name": "12Life_in_the_UK_Test_Set4_1_to_100_-_Britizen.csv",
+      "candidates": 100
+    },
+    {
+      "name": "exam_questions.csv",
+      "candidates": 51
+    },
+    {
+      "name": "Life_in_the_UK_Set_1_24.csv",
+      "candidates": 24
+    },
+    {
+      "name": "Life_in_the_UK_Set_24.csv",
+      "candidates": 24
+    },
+    {
+      "name": "Life_in_the_UK_Set_2_24.csv",
+      "candidates": 24
+    },
+    {
+      "name": "Life_in_the_UK_Set_Britizen_1-24.csv",
+      "candidates": 24
+    },
+    {
+      "name": "Life_in_the_UK_Set_Britizen_25-48.csv",
+      "candidates": 24
+    },
+    {
+      "name": "Life_in_the_UK_Set_Converted_Q1-24.csv",
+      "candidates": 24
+    },
+    {
+      "name": "Life_in_the_UK_Set_Converted_Q25-48.csv",
+      "candidates": 24
+    },
+    {
+      "name": "Life_in_the_UK_Test_Set2_51-74_converted.csv",
+      "candidates": 24
+    },
+    {
+      "name": "Life_in_the_UK_Test_Set2_51-74_converted_v2.csv",
+      "candidates": 24
+    },
+    {
+      "name": "Life_in_the_UK_Test_Set2_75-98_converted.csv",
+      "candidates": 24
+    },
+    {
+      "name": "Life_in_the_UK_Test_Set2_75-98_converted_v2.csv",
+      "candidates": 24
+    },
+    {
+      "name": "Life_in_UK_24q_part_1.csv",
+      "candidates": 24
+    },
+    {
+      "name": "Life_in_UK_24q_part_2.csv",
+      "candidates": 24
+    },
+    {
+      "name": "Life_in_UK_24q_part_3.csv",
+      "candidates": 24
+    },
+    {
+      "name": "Life_in_UK_24q_part_4.csv",
+      "candidates": 24
+    },
+    {
+      "name": "life_in_uk_batch4_set1.csv",
+      "candidates": 24
+    },
+    {
+      "name": "life_in_uk_batch4_set2.csv",
+      "candidates": 24
+    },
+    {
+      "name": "Life_in_UK_Set_rewrite_Part1_1-24.csv",
+      "candidates": 24
+    },
+    {
+      "name": "Life_in_UK_Set_rewrite_Part2_25-48.csv",
+      "candidates": 24
+    },
+    {
+      "name": "life_in_uk_test_batch_5_part1.csv",
+      "candidates": 24
+    },
+    {
+      "name": "life_in_uk_test_batch_5_part2.csv",
+      "candidates": 24
+    },
+    {
+      "name": "Life_in_UK_Test_Set_1_to_24.csv",
+      "candidates": 24
+    },
+    {
+      "name": "Life_in_UK_Test_Set_25_to_48.csv",
+      "candidates": 24
+    },
+    {
+      "name": "UK_Set_1_to_24.csv",
+      "candidates": 24
+    },
+    {
+      "name": "UK_Set_25_to_48.csv",
+      "candidates": 24
+    },
+    {
+      "name": "Life_in_the_UK_Britizen_Format.csv",
+      "candidates": 50
+    },
+    {
+      "name": "Life_in_the_UK_Set_Converted_Q1-24.csv",
+      "candidates": 24
+    },
+    {
+      "name": "life_in_the_uk_test_50.csv",
+      "candidates": 50
+    },
+    {
+      "name": "Life_in_the_UK_Test_Set2_Questions_51_to_100.csv",
+      "candidates": 51
+    },
+    {
+      "name": "Life_in_the_UK_Test_Set4_1_to_100_-_Britizen.csv",
+      "candidates": 100
+    },
+    {
+      "name": "Preview__Life_in_the_UK_CSV.csv",
+      "candidates": 100
+    }
+  ],
+  "duplicates_removed": 1169,
+  "invalid": [
+    {
+      "source": "Existing UK database",
+      "question": "Which TWO words appear in the first two lines of the national anthem 'God save the Queen/King'?"
+    },
+    {
+      "source": "Existing UK database",
+      "question": "Which TWO are facts about King William II of Scotland?"
+    },
+    {
+      "source": "Existing UK database",
+      "question": "Which TWO of these were introduced before the First World War in 1914?"
+    },
+    {
+      "source": "Existing UK database",
+      "question": "Which TWO are facts about King William II of Scotland?"
+    },
+    {
+      "source": "Existing UK database",
+      "question": "What does the money raised from National Insurance Contributions pay for? (Choose TWO)"
+    },
+    {
+      "source": "Existing UK database",
+      "question": "What does the NHS provide?",
+      "reason": "Identical choices have conflicting correctness"
+    },
+    {
+      "source": "life_in_uk_batch4_set1.csv",
+      "question": "Which two things should you do if you wish to be a permanent resident or citizen of the UK?"
+    },
+    {
+      "source": "life_in_uk_batch4_set1.csv",
+      "question": "19. On which TWO occasions will there be a fresh election, called a by-election, in MP's constituency?"
+    },
+    {
+      "source": "life_in_uk_batch4_set2.csv",
+      "question": "Which TWO words appear in the first two lines of the national anthem 'God save the Queen/King'?"
+    },
+    {
+      "source": "life_in_uk_batch4_set2.csv",
+      "question": "Which TWO are facts about King William II of Scotland?"
+    }
+  ],
+  "answer_conflicts": [
+    {
+      "question": "What is the Union Jack?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Who wrote ‘The Lord of the Rings’?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "What did the Chartists campaign for?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "What type of government does the UK have?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "What did the Chartists campaign for?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which event marked the beginning of the English Civil War in 1642?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "What does the NHS provide?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "What was the Industrial Revolution?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "What was the Industrial Revolution?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which of these statements is TRUE?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which of these statements is TRUE?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Who is the author of the music for the popular show Jesus Christ Superstar?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "What British actor has recently won an Oscar?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which of these statements is true?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which of these statements is TRUE?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which of these statements is true?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which of these statements is TRUE?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which of these countries is NOT a member of the Commonwealth?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which of these statements is true?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Where can the UK geographically be found?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which of these statements is correct?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "What court deals with minor criminal cases in England, Wales and Northern Ireland?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which two of these are fundamental principles of British life?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which of these statements is TRUE:",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which of these statements is true:",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "What flower is associated with Scotland?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "How often are Senedd elections held under the arrangements introduced in 2026?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which person was Florence Nightingale?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Where can Loch Lomond and the Trossachs National Park be found?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which of these statements is true:",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which of these statements is correct?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Where can the National Horseracing Museum be found?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "On what date did the First World War end?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which of these plays was written by William Shakespeare?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which answer identifies the main function of the Council of Europe?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "What Scottish physician and researcher co-discovered the insulin used to treat diabetes?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Who exactly forms the judiciary?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "At what point did English settlers begin to colonise the eastern coast of America?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "What political party does the Speaker represent?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which of these statements is true?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "What British actor has recently won an Oscar?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which of these statements is true?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which religion did Elizabeth I follow?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which of these statements is true?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which does the term ‘Hansard’ relate to?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "In which location does the most famous sailing event in the UK take place?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which does the UK offer to its permanent residents or citizens?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which of these lines from Shakespeare’s plays and poems is often still quoted?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which of these statements is TRUE?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which of these countries is not a member of the Commonwealth?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which of these is NOT a fundamental principle of British life?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which UK landmark was voted as Britain’s favourite view in 2007?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which of these countries belongs to the Commonwealth?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which people were the Huguenots?",
+      "source": "Existing UK database"
+    },
+    {
+      "question": "Which TWO of these are fundamental principles of British life?",
+      "source": "Saved study-guide bank"
+    },
+    {
+      "question": "On what date is Valentine's Day?",
+      "source": "Saved study-guide bank"
+    },
+    {
+      "question": "Where does the Scottish Parliament sit?",
+      "source": "Saved study-guide bank"
+    },
+    {
+      "question": "Where does the Northern Ireland Assembly meet?",
+      "source": "Saved study-guide bank"
+    },
+    {
+      "question": "Which of these is an example of civil law?",
+      "source": "Saved study-guide bank"
+    },
+    {
+      "question": "What is the Union Jack?",
+      "source": "Life_in_the_UK_Set_1_24.csv"
+    },
+    {
+      "question": "Who wrote ‘The Lord of the Rings’?",
+      "source": "Life_in_the_UK_Set_24.csv"
+    },
+    {
+      "question": "As per the 2021 Census, what percentage of people in England and Wales identified as Muslim?",
+      "source": "Life_in_UK_24q_part_4.csv"
+    },
+    {
+      "question": "What did the Chartists campaign for?",
+      "source": "life_in_uk_batch4_set2.csv"
+    },
+    {
+      "question": "What % of the UK population does Wales account for?",
+      "source": "life_in_uk_batch4_set2.csv"
+    },
+    {
+      "question": "What is Boxing Day? (Choose TWO)",
+      "source": "Life_in_UK_Set_rewrite_Part2_25-48.csv"
+    },
+    {
+      "question": "What type of government does the UK have?",
+      "source": "Life_in_UK_Test_Set_1_to_24.csv"
+    },
+    {
+      "question": "Who is credited with inventing the World Wide Web?",
+      "source": "UK_Set_1_to_24.csv"
+    },
+    {
+      "question": "What type of government does the UK have?",
+      "source": "Life_in_the_UK_Britizen_Format.csv"
+    },
+    {
+      "question": "What was the Black Death?",
+      "source": "life_in_the_uk_test_50.csv"
+    },
+    {
+      "question": "As per the 2021 Census, what percentage of people in England and Wales identified as Muslim?",
+      "source": "Preview__Life_in_the_UK_CSV.csv"
+    }
+  ],
+  "excluded_non_uk_exams": 50,
+  "supplemented_exams": [
+    {
+      "id": 10,
+      "title": "UK Test 2",
+      "replacement_slots": 5
+    },
+    {
+      "id": 11,
+      "title": "UK Test 3",
+      "replacement_slots": 1
+    },
+    {
+      "id": 120,
+      "title": "Chapter 5 Practice Test 4",
+      "replacement_slots": 1
+    },
+    {
+      "id": 83,
+      "title": "UK Test 15",
+      "replacement_slots": 2
+    },
+    {
+      "id": 91,
+      "title": "UK Test 23",
+      "replacement_slots": 1
+    },
+    {
+      "id": 170,
+      "title": "UK Practice Test 26",
+      "replacement_slots": 1
+    }
+  ],
+  "unique_questions": 2176,
+  "uk_exams": 115,
+  "topics": {
+    "Chapter 4: Modern UK Society": 244,
+    "Mock Exams": 366,
+    "General Test": 444,
+    "UK practice": 5,
+    "Chapter 3: British History": 204,
+    "Practice Tests": 329,
+    "Chapter 5: Government and Law": 218,
+    "Chapters 1–2: Values and the UK": 21,
+    "The UK and its values": 12,
+    "History": 67,
+    "Society, customs and traditions": 37,
+    "Government and the law": 45,
+    "International institutions": 12,
+    "Everyday life and your role": 6,
+    "Additional UK practice": 166
+  }
+}

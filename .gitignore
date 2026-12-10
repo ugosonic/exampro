@@ -32,8 +32,6 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
-/test/golden/failures/
-**/node_modules/
 
 # Symbolication related
 app.*.symbols
@@ -46,44 +44,25 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
-# Secrets / local environment
+# Private local content and credentials (this repository is public)
+/assets/content/
+/tool/content_sources/
+/assets/env/*.env
 .env
 .env.*
 !.env.example
-assets/env/*.env
-assets/env/*.local
-server/express/.env
-server/fastapi/.env
-
-# Firebase / mobile service credentials
-android/app/google-services.json
-ios/Runner/GoogleService-Info.plist
-server/express/secrets/*.json
-*firebase-adminsdk*.json
-*service-account*.json
-
-# Signing keys / certificates
-*.jks
-*.keystore
+*.p8
 *.p12
+*.pfx
 *.pem
 *.key
-android/key.properties
+*.jks
+*.keystore
+**/key.properties
+**/*-service-account.json
+**/secrets/
+**/node_modules/
+__pycache__/
 
-# SSH keys
-id_rsa
-id_ed25519
-*.ppk
-
-# Local deployment artifacts
-*.tar.gz
-DEPLOYED_API_COMMIT
-
-# Cached source pages and pre-import content backups (kept locally).
-content-imports/**/raw/
-content-imports/**/test-1.html
-content-imports/**/existing-content.json
-content-imports/**/source-questions.json
-content-imports/**/prepared-questions.json
-content-imports/**/review-questions.json
-content-imports/**/editorial-overrides.json
+# Local generated backup
+*.bg

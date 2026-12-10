@@ -1,9 +1,8 @@
-import 'package:citizentest/core/utils/validators.dart';
-import 'package:citizentest/features/auth/data/auth_repository.dart';
-import 'package:citizentest/features/auth/domain/models.dart';
-import 'package:citizentest/features/auth/application/auth_session.dart';
+import 'package:exampro/core/utils/validators.dart';
+import 'package:exampro/features/auth/data/auth_repository.dart';
+import 'package:exampro/features/auth/domain/models.dart';
+import 'package:exampro/features/auth/application/auth_session.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dio/dio.dart';
 
 class SignInState {
   final String email;
@@ -67,34 +66,28 @@ class SignInController extends StateNotifier<SignInState> {
     );
   }
 
-  Future<bool> submit() async {
+  Future<bool> submit({bool register = false}) async {
     state = state.copyWith(loading: true, errorMessage: null);
     try {
-      final user = await _repo.signIn(state.email, state.password);
+      final user = register
+          ? await _repo.register(
+              state.email.trim().toLowerCase(),
+              state.password,
+            )
+          : await _repo.signIn(
+              state.email.trim().toLowerCase(),
+              state.password,
+            );
       currentUser.state = user;
-      state = state.copyWith(loading: false);
+      state = SignInState(email: state.email, loading: false);
       return true;
     } catch (e) {
-      var message = 'Failed to sign in';
-      if (e is DioException) {
-        final code = e.response?.statusCode ?? 0;
-        if (code == 401) {
-          message = 'Invalid email or password';
-        } else if (code == 400 || code == 404) {
-          final apiError = e.response?.data;
-          if (apiError is Map && apiError['error'] != null) {
-            message = 'Sign-in error: ${apiError['error']}';
-          } else {
-            message = 'Sign-in request failed ($code)';
-          }
-        } else {
-          message =
-              'Cannot reach server. Check API_BASE_URL and backend status.';
-        }
-      } else {
-        message = e.toString().replaceFirst('Exception: ', '');
-      }
-      state = state.copyWith(loading: false, errorMessage: message);
+      state = state.copyWith(
+        loading: false,
+        errorMessage: register
+            ? 'Could not create your account. Check your connection and email address.'
+            : 'Could not sign in. Check your details and internet connection. You can still practise offline.',
+      );
       return false;
     }
   }

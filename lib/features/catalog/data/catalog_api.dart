@@ -1,7 +1,6 @@
 import 'package:dio/dio.dart';
-import 'package:citizentest/core/network/dio_client.dart';
-import 'package:citizentest/core/config/env_loader.dart';
-import 'package:citizentest/features/catalog/domain/models.dart';
+import 'package:exampro/core/network/dio_client.dart';
+import 'package:exampro/features/catalog/domain/models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 abstract class CatalogApi {
@@ -17,14 +16,21 @@ class CatalogApiImpl implements CatalogApi {
   Future<List<Category>> categories() async {
     final res = await _dio.get('/categories');
     final list = res.data as List<dynamic>;
-    return list.map((e) => Category.fromJson(e as Map<String, dynamic>)).toList();
+    return list
+        .map((e) => Category.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   @override
   Future<List<ExamSummary>> exams({int? categoryId}) async {
-    final res = await _dio.get('/exams', queryParameters: {if (categoryId != null) 'categoryId': categoryId});
+    final res = await _dio.get(
+      '/exams',
+      queryParameters: {if (categoryId != null) 'categoryId': categoryId},
+    );
     final list = res.data as List<dynamic>;
-    return list.map((e) => ExamSummary.fromJson(e as Map<String, dynamic>)).toList();
+    return list
+        .map((e) => ExamSummary.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 }
 
@@ -44,17 +50,26 @@ class CatalogApiMock implements CatalogApi {
   Future<List<ExamSummary>> exams({int? categoryId}) async {
     await Future<void>.delayed(const Duration(milliseconds: 150));
     return const [
-      ExamSummary(id: 10, title: 'Biology Mock A', categoryId: 1, questionCount: 50, published: true),
-      ExamSummary(id: 11, title: 'Physics Practice 1', categoryId: 2, questionCount: 20, published: true),
+      ExamSummary(
+        id: 10,
+        title: 'Biology Mock A',
+        categoryId: 1,
+        questionCount: 50,
+        published: true,
+      ),
+      ExamSummary(
+        id: 11,
+        title: 'Physics Practice 1',
+        categoryId: 2,
+        questionCount: 20,
+        published: true,
+      ),
     ];
   }
 }
 
 final catalogApiProvider = Provider<CatalogApi>((ref) {
-  final env = ref.watch(envLoaderProvider).maybeWhen(data: (e) => e, orElse: () => null);
-  if (env == null || !env.environment.toLowerCase().contains('prod')) {
-    return CatalogApiMock();
-  }
   final dio = ref.watch(dioProvider);
   return CatalogApiImpl(dio);
+  // return CatalogApiMock();
 });

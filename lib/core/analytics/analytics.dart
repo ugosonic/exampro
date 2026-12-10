@@ -19,4 +19,3 @@ class ConsoleAnalytics implements Analytics {
 }
 
 final analyticsProvider = Provider<Analytics>((ref) => ConsoleAnalytics());
-

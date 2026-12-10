@@ -14,4 +14,3 @@ class AdaptiveEngine {
     return target.clamp(0, total - 1);
   }
 }
-

@@ -1,6 +1,6 @@
-import 'package:citizentest/features/auth/data/auth_repository.dart';
-import 'package:citizentest/features/auth/domain/models.dart';
-import 'package:citizentest/features/auth/presentation/sign_in_state.dart';
+import 'package:exampro/features/auth/data/auth_repository.dart';
+import 'package:exampro/features/auth/domain/models.dart';
+import 'package:exampro/features/auth/presentation/sign_in_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -10,9 +10,13 @@ class _MockRepo extends Mock implements AuthRepository {}
 void main() {
   test('sign in success updates state', () async {
     final repo = _MockRepo();
-    when(() => repo.signIn(any(), any())).thenAnswer((_) async => const User(id: '1', email: 'a@b.com', role: 'user'));
+    when(() => repo.signIn(any(), any())).thenAnswer(
+      (_) async => const User(id: '1', email: 'a@b.com', role: 'user'),
+    );
 
-    final container = ProviderContainer(overrides: [authRepositoryProvider.overrideWithValue(repo)]);
+    final container = ProviderContainer(
+      overrides: [authRepositoryProvider.overrideWithValue(repo)],
+    );
     addTearDown(container.dispose);
     final ctrl = container.read(signInControllerProvider.notifier);
     ctrl.onEmailChanged('a@b.com');

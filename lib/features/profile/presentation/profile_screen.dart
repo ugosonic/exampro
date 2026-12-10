@@ -1,16 +1,15 @@
-import 'package:citizentest/core/auth/token_store.dart';
-import 'package:citizentest/core/db/db_provider.dart';
-import 'package:citizentest/core/notifications/notification_settings.dart';
-import 'package:citizentest/core/notifications/notifications.dart';
-import 'package:citizentest/core/notifications/pending_test_reminder.dart';
-import 'package:citizentest/core/notifications/push_notifications.dart';
-import 'package:citizentest/features/auth/application/auth_session.dart';
+import 'package:exampro/core/purchases/purchase_controller.dart';
+import 'package:exampro/features/test_date/test_countdown_card.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:citizentest/features/profile/data/reset_service.dart';
-import 'package:citizentest/features/onboarding/presentation/widgets/language_picker.dart';
-import 'package:citizentest/core/ads/ad_service.dart';
+import 'package:go_router/go_router.dart';
+import 'package:exampro/common/widgets/uk_brand.dart';
+import 'package:exampro/core/offline/practice_progress.dart';
+import 'package:exampro/core/sync/sync_service.dart';
+import 'package:exampro/core/auth/token_store.dart';
+import 'package:exampro/core/storage/secure_storage.dart';
+import 'package:exampro/features/auth/application/auth_session.dart';
+import 'package:exampro/app/theme/theme_controller.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -19,253 +18,248 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  bool _syncing = false;
+  String? _message;
+  Future<void> _sync() async {
+    setState(() {
+      _syncing = true;
+      _message = null;
+    });
+    try {
+      await ref.read(syncServiceProvider).syncAll();
+      if (mounted) {
+        setState(() => _message = 'Your results are up to date online.');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _message =
+              'Could not update online. Your progress is safe on this device. Check your connection or sign in again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _syncing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final p = ref.watch(practiceProgressProvider).valueOrNull;
     final user = ref.watch(currentUserProvider);
     final theme = Theme.of(context);
+    final mode = ref.watch(themeModeProvider);
+    final full = ref.watch(fullAccessProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
-      body: Stack(
-        children: [
-          // Purple header to match dashboard
-          Container(
-            height: 220,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF6C63FF), Color(0xFF7286FF)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-          ),
-          ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              Card(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        user?.email ?? 'Guest',
-                        style: theme.textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 4),
-                      Text('Role: ${user?.role ?? 'none'}'),
-                      const SizedBox(height: 12),
-                      const LanguagePicker(),
-                      const SizedBox(height: 20),
-                      // Manual content update removed: content and progress sync now happen automatically after sign-in.
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const _NotificationSettingsCard(),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: () =>
-                    ref.read(adServiceProvider).showPrivacyOptions(),
-                icon: const Icon(Icons.privacy_tip_outlined),
-                label: const Text('Ad privacy choices'),
-              ),
-              const SizedBox(height: 8),
-              if ((user?.role ?? '') == 'admin')
-                FilledButton.icon(
-                  onPressed: () async {
-                    final ok = await showDialog<bool>(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: const Text('Erase all local data?'),
-                        content: const Text(
-                          'This will sign you out and permanently delete all local data: users, attempts, saved questions, content, and settings. This cannot be undone.',
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.of(ctx).pop(false),
-                            child: const Text('Cancel'),
-                          ),
-                          FilledButton(
-                            onPressed: () => Navigator.of(ctx).pop(true),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: Theme.of(
-                                context,
-                              ).colorScheme.error,
-                            ),
-                            child: const Text('Erase'),
-                          ),
-                        ],
-                      ),
-                    );
-                    if (ok == true) {
-                      try {
-                        await ref.read(resetServiceProvider).resetAll();
-                        ref.read(currentUserProvider.notifier).state = null;
-                        if (!context.mounted) return;
-                        context.go('/onboarding');
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('All local data erased'),
-                          ),
-                        );
-                      } catch (e) {
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Failed to erase: $e')),
-                        );
-                      }
-                    }
-                  },
-                  icon: const Icon(Icons.delete_forever),
-                  label: const Text('Erase all local data'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.errorContainer,
-                    foregroundColor: Theme.of(
-                      context,
-                    ).colorScheme.onErrorContainer,
-                  ),
-                ),
-              const SizedBox(height: 8),
-              FilledButton.icon(
-                onPressed: () async {
-                  await ref.read(tokenStoreProvider).clear();
-                  ref.read(currentUserProvider.notifier).state = null;
-                  if (!context.mounted) return;
-                  context.go('/onboarding');
-                },
-                icon: const Icon(Icons.logout),
-                label: const Text('Sign out'),
-              ),
-              const SizedBox(height: 30),
-            ],
+      appBar: AppBar(
+        title: const Text('Your profile'),
+        actions: [
+          IconButton(
+            tooltip: 'Home',
+            onPressed: () => context.go('/dashboard'),
+            icon: const Icon(Icons.home_outlined),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _NotificationSettingsCard extends ConsumerStatefulWidget {
-  const _NotificationSettingsCard();
-
-  @override
-  ConsumerState<_NotificationSettingsCard> createState() =>
-      _NotificationSettingsCardState();
-}
-
-class _NotificationSettingsCardState
-    extends ConsumerState<_NotificationSettingsCard> {
-  bool _loaded = false;
-  bool _enabled = true;
-  int _hour = 19;
-  int _minute = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final db = ref.read(dbProvider);
-    final enabled = await NotificationSettings.getEnabled(db);
-    final hour = await NotificationSettings.getReminderHour(db);
-    final minute = await NotificationSettings.getReminderMinute(db);
-    if (!mounted) return;
-    setState(() {
-      _loaded = true;
-      _enabled = enabled;
-      _hour = hour;
-      _minute = minute;
-    });
-  }
-
-  Future<void> _save() async {
-    final db = ref.read(dbProvider);
-    await NotificationSettings.setEnabled(db, _enabled);
-    await NotificationSettings.setReminderTime(
-      db,
-      hour: _hour,
-      minute: _minute,
-    );
-    if (!_enabled) {
-      await NotificationsService.cancelAll();
-    }
-    try {
-      await PendingTestReminderService.sync(db);
-    } catch (_) {
-      // Keep settings responsive even if schedule APIs are restricted.
-    }
-    try {
-      await ref.read(pushNotificationsProvider).syncTokenWithBackend();
-    } catch (_) {
-      // Local settings should still save even if backend sync is unavailable.
-    }
-  }
-
-  Future<void> _pickTime(BuildContext context) async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: _hour, minute: _minute),
-    );
-    if (picked == null) return;
-    setState(() {
-      _hour = picked.hour;
-      _minute = picked.minute;
-    });
-    await _save();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final timeLabel =
-        '${_hour.toString().padLeft(2, '0')}:${_minute.toString().padLeft(2, '0')}';
-    return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Notifications',
-              style: Theme.of(context).textTheme.titleMedium,
+      body: ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          const UkLogo(size: 76),
+          const SizedBox(height: 20),
+          Text(
+            user == null ? 'Your offline profile' : 'Welcome back',
+            style: theme.textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.w800,
             ),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: _enabled,
-              onChanged: !_loaded
-                  ? null
-                  : (v) async {
-                      setState(() => _enabled = v);
-                      await _save();
+          ),
+          const SizedBox(height: 8),
+          Text(
+            user?.email ?? 'No account needed to learn and practise.',
+            style: theme.textTheme.bodyLarge,
+          ),
+          const SizedBox(height: 24),
+          Card(
+            child: ListTile(
+              leading: Icon(
+                full ? Icons.lock_open : Icons.workspace_premium_outlined,
+              ),
+              title: Text(
+                full ? 'All tests unlocked' : 'Upgrade for full access',
+              ),
+              subtitle: Text(
+                full
+                    ? 'Your one-time unlock is saved for offline use.'
+                    : 'One purchase unlocks every other test and practice set.',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/unlock'),
+            ),
+          ),
+          const SizedBox(height: 18),
+          const TestCountdownCard(),
+          const SizedBox(height: 18),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const OfflinePill(),
+                  const SizedBox(height: 18),
+                  Text(
+                    'Your progress stays with you.',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Answers, bookmarks, results and your place in a test save automatically on this device.',
+                    style: TextStyle(height: 1.6),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    '${p?.sessions.where((s) => s.complete).length ?? 0} completed tests · ${p?.saved.length ?? 0} saved questions',
+                  ),
+                  const SizedBox(height: 8),
+                  if (p?.active != null)
+                    Text('Ready to resume: ${p!.active!.title}'),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Icon(Icons.cloud_sync_outlined, size: 34),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Update your progress online',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Sign in and tap Update online to back up completed UK test results and saved questions, and bring back results from your account. Active tests and study-all sessions stay saved on this device.',
+                    style: TextStyle(height: 1.6),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    p?.lastSynced == null
+                        ? 'Not updated online yet'
+                        : 'Last updated: ${p!.lastSynced!.toLocal().toString().substring(0, 16)}',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  if (_message != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: Text(
+                        _message!,
+                        style: const TextStyle(height: 1.5),
+                      ),
+                    ),
+                  const SizedBox(height: 18),
+                  FilledButton.icon(
+                    onPressed: _syncing
+                        ? null
+                        : user == null
+                        ? () => context.push('/auth')
+                        : _sync,
+                    icon: Icon(
+                      user == null ? Icons.login : Icons.cloud_upload_outlined,
+                    ),
+                    label: Text(
+                      _syncing
+                          ? 'Updating…'
+                          : user == null
+                          ? 'Sign in for online backup'
+                          : 'Update online',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Appearance',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<ThemeMode>(
+                    initialValue: mode,
+                    items: const [
+                      DropdownMenuItem(
+                        value: ThemeMode.system,
+                        child: Text('Use device theme'),
+                      ),
+                      DropdownMenuItem(
+                        value: ThemeMode.light,
+                        child: Text('Light'),
+                      ),
+                      DropdownMenuItem(
+                        value: ThemeMode.dark,
+                        child: Text('Dark'),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        ref.read(themeModeProvider.notifier).state = value;
+                      }
                     },
-              title: const Text('Pending test reminders'),
-              subtitle: const Text(
-                'Get a reminder when you have an unfinished test',
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Reminder time'),
-              subtitle: Text(timeLabel),
-              trailing: TextButton(
-                onPressed: (!_enabled || !_loaded)
-                    ? null
-                    : () => _pickTime(context),
-                child: const Text('Change'),
-              ),
+          ),
+          if (user != null) ...[
+            const SizedBox(height: 18),
+            OutlinedButton(
+              onPressed: _syncing
+                  ? null
+                  : () async {
+                      await ref
+                          .read(practiceProgressProvider.notifier)
+                          .activateAccount(null);
+                      await ref.read(tokenStoreProvider).clear();
+                      await SecureStore().delete('uk_cached_user');
+                      ref.read(currentUserProvider.notifier).state = null;
+                      if (context.mounted) context.go('/auth');
+                    },
+              child: const Text('Sign out'),
             ),
           ],
-        ),
+          const SizedBox(height: 30),
+          const Text(
+            'Life in the UK',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          const SelectableText(
+            'Zenovtech\ninfo@zenovtech.com',
+            textAlign: TextAlign.center,
+            style: TextStyle(height: 1.7),
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            'Independent practice app. Not affiliated with the Home Office.\nVersion 1.3.1',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, height: 1.6),
+          ),
+        ],
       ),
     );
   }

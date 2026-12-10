@@ -1,64 +1,26 @@
-# Life in the Uk (Free)
+# Life in the UK
 
-Flutter practice-test app for Android, iOS, web, and desktop. The app uses the public API at `https://citizentest.zenovtech.com`; all database, JWT, SMTP, Firebase Admin, and operator secrets stay on the server.
+Offline UK citizenship practice by Zenovtech — info@zenovtech.com.
+
+The app includes a UK shield icon, an eight-second welcome animation, a redesigned sign-in screen, 2,176 recovered and deduplicated UK questions, and 115 tests. Tests 1–3 and their practice are free to repeat. One store purchase unlocks the full library; after verification, study works offline without an app account. Answers, bookmarks, test results and resume positions save locally; Profile provides an explicit online results update through citizentest.zenovtech.com.
+
+Question assets and local progress use authenticated AES-256-GCM encryption. Offline device content cannot be made completely unextractable.
 
 ## Run
+- flutter pub get
+- flutter run
 
-Requirements: Flutter 3.35.x / Dart 3.9.x. Windows developers must enable Developer Mode for Flutter plugin symlinks.
+## Verify and build
+- flutter test
+- flutter analyze
+- flutter build apk --release --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols
 
-```sh
-flutter pub get
-flutter run
-```
+See [mobile-update.md](docs/mobile-update.md) for recovery sources, import review notes, security limits, online sync scope, asset provenance and regeneration steps.
 
-No client `.env` file is used. To override the public API for a non-release build:
+Version 1.2 adds an optional test-date countdown and local reminders, a dedicated practice-test entry, and occasional native store-rating requests. See [release notes and iOS build steps](docs/release-1.2.md).
 
-```sh
-flutter run --dart-define=API_BASE_URL=https://citizentest.zenovtech.com
-```
+Version 1.3 keeps the approved Play package, makes Tests 1-3 and their practice free, and adds a one-time store unlock. Requires Flutter 3.38.10 or later. See [store setup](docs/store-setup.md), [billing deployment](docs/billing-server.md) and [release notes](docs/release-1.3.md). Production Android builds require the original upload key through LIFEUK_KEY_PROPERTIES; LIFEUK_PREVIEW=true selects the local phone prototype package.
 
-Release builds reject non-HTTPS and loopback API origins.
+Version 1.3.1 adds a compact upgrade screen, animated progress and readiness chart, optional daily learning reminders, and a library arranged into five handbook chapters and 23 topics. See [release notes](docs/release-1.3.1.md) and [library research and audit](docs/library-research.md).
 
-## Production configuration
-
-The confirmed VPS deployment is:
-
-- Compose project: `/opt/citizentest/app/docker-compose.yml`
-- Server environment: `/opt/citizentest/app/.env`
-- Web root: `/var/www/citizentest-web`
-- Public origin: `https://citizentest.zenovtech.com`
-- Local API proxy target: `127.0.0.1:18000`
-- VPS database connection: private PostgreSQL Unix socket, enabled by `docker-compose.vps.yml`.
-
-The Flutter client must never contain `DATABASE_URL`, `JWT_SECRET`, SMTP credentials, Firebase Admin credentials, or other server secrets.
-
-## Ads
-
-Android and iOS use Google Mobile Ads interstitials with UMP consent. The repository ships with Google's test App IDs and interstitial unit IDs. Replace the manifest App IDs before release and pass production unit IDs at build time:
-
-```sh
-flutter build appbundle --release \
-  --dart-define=API_BASE_URL=https://citizentest.zenovtech.com \
-  --dart-define=ADMOB_ANDROID_INTERSTITIAL_ID=ca-app-pub-REPLACE/REPLACE
-```
-
-```sh
-flutter build ipa --release \
-  --dart-define=API_BASE_URL=https://citizentest.zenovtech.com \
-  --dart-define=ADMOB_IOS_INTERSTITIAL_ID=ca-app-pub-REPLACE/REPLACE
-```
-
-AdMob's Flutter SDK supports Android and iOS, not Flutter web or desktop. Web monetization requires a separate AdSense or Google Ad Manager web setup.
-
-## Quality commands
-
-```sh
-dart format --output=none --set-exit-if-changed lib test tool
-flutter analyze
-flutter test
-flutter build web --release --dart-define=API_BASE_URL=https://citizentest.zenovtech.com
-```
-
-See `AUDIT_REPORT.md` for the audit findings and `docs/api_contract.md` for the API contract.
-
-Pushes to `main` run the API and/or web deployment workflows when their files change. API deployments check database connectivity; web deployments retain the previous release and expose the deployed commit at `/deployment.json`. See `docs/DEPLOY_HOSTINGER.md` for the production paths and commands.
+For a fresh public GitHub checkout, see [private content and build setup](docs/public-source.md). The question-bank asset and credentials are deliberately kept outside public Git history.
